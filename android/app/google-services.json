@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1082454530558",
+    "project_id": "movie-library-p2",
+    "storage_bucket": "movie-library-p2.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1082454530558:android:63cb7e98cafbfb013488af",
+        "android_client_info": {
+          "package_name": "com.example.movie_tracker_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAJFwVnCm6Tca4XwVgjCOh_oCDIIQwYHds"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
