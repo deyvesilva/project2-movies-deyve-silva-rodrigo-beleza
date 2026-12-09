@@ -1,3 +1,5 @@
+import '../utils/constants.dart';
+
 class Movie {
   final String id;
   final String title;
@@ -27,7 +29,7 @@ class Movie {
       director: data['director'] ?? '',
       genre: data['genre'] ?? '',
       duration: data['duration']?.toInt() ?? 0,
-      status: data['status'] ?? 'Quero ver',
+      status: data['status'] ?? statusWantToWatch,
       rating: (data['rating'] ?? 0.0).toDouble(),
       notes: data['notes'] ?? '',
     );

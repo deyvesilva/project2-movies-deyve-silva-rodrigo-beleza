@@ -11,9 +11,9 @@ inspiradora obtida da API pública **ZenQuotes**.
 
 | Ecrã | Ficheiro | Descrição |
 |------|----------|-----------|
-| Biblioteca (principal) | `lib/screens/home_screen.dart` | Citação da ZenQuotes, lista de filmes ordenada pela avaliação, botão para alternar a ordenação (crescente/decrescente) e botão **+** para adicionar um filme. |
-| Detalhes do filme | `lib/screens/movie_detail_screen.dart` | Mostra todos os dados do filme, com botões para editar e para apagar (com diálogo de confirmação). |
-| Adicionar / Editar filme | `lib/screens/add_edit_screen.dart` | Formulário com título, realizador, género, duração, estado de visualização, avaliação (0 a 5 estrelas) e notas pessoais. Tem botões **Guardar Filme** e **Cancelar**. |
+| Biblioteca (principal) | `lib/screens/home/home_screen.dart` | Citação da ZenQuotes, lista de filmes ordenada pela avaliação, botão para alternar a ordenação (crescente/decrescente) e botão **+** para adicionar um filme. |
+| Detalhes do filme | `lib/screens/detail/movie_detail_screen.dart` | Mostra todos os dados do filme, com botões para editar e para apagar (com diálogo de confirmação). |
+| Adicionar / Editar filme | `lib/screens/form/add_edit_screen.dart` | Formulário com título, realizador, género, duração, estado de visualização, avaliação (0 a 5 estrelas) e notas pessoais. Tem botões **Guardar Filme** e **Cancelar**. |
 
 ## Funcionalidades
 
@@ -38,30 +38,41 @@ inspiradora obtida da API pública **ZenQuotes**.
 
 ```
 lib/
-├── main.dart                     # Inicializa o Firebase e regista os Providers
-├── firebase_options.dart         # Configuração gerada pelo FlutterFire CLI
+├── main.dart                         # Inicializa o Firebase e regista os Providers
+├── firebase_options.dart             # Configuração gerada pelo FlutterFire CLI (só Android)
 ├── models/
-│   └── movie.dart                # Modelo Movie + conversão de/para Firestore
+│   └── movie.dart                    # Modelo Movie + conversão de/para Firestore
 ├── providers/
-│   ├── movie_provider.dart       # Estado dos filmes, ordenação e operações CRUD
-│   └── quote_provider.dart       # Guarda o pedido da citação da ZenQuotes
+│   ├── data_provider.dart            # Estado dos filmes, ordenação e operações CRUD
+│   └── quote_provider.dart           # Guarda o pedido da citação da ZenQuotes
 ├── screens/
-│   ├── home_screen.dart          # Ecrã principal (lista de filmes)
-│   ├── movie_detail_screen.dart  # Detalhes de um filme
-│   └── add_edit_screen.dart      # Formulário para adicionar/editar
+│   ├── home/
+│   │   └── home_screen.dart          # Ecrã principal (lista de filmes)
+│   ├── detail/
+│   │   └── movie_detail_screen.dart  # Detalhes de um filme
+│   └── form/
+│       └── add_edit_screen.dart      # Formulário para adicionar/editar
 ├── services/
-│   ├── firestore_service.dart    # Acesso à coleção "movies" do Firestore
-│   └── api_service.dart          # Pedido HTTP à API ZenQuotes
+│   ├── firestore_service.dart        # Acesso à coleção "movies" do Firestore
+│   └── api_service.dart              # Pedido HTTP à API ZenQuotes
 ├── utils/
-│   └── error_messages.dart       # Converte erros do Firebase em mensagens legíveis
+│   ├── constants.dart                # Géneros, estados de visualização e tempos limite
+│   ├── error_messages.dart           # Converte erros do Firebase em mensagens legíveis
+│   └── validators.dart               # Validações do formulário (obrigatórios, duração)
 └── widgets/
-    ├── movie_card.dart           # Cartão de um filme na lista
-    └── quote_banner.dart         # Faixa com a citação e o botão "Nova citação"
+    ├── common/
+    │   └── quote_banner.dart         # Faixa com a citação e o botão "Nova citação"
+    └── specific/
+        └── movie_card.dart           # Cartão de um filme na lista
 test/
-└── widget_test.dart              # Testes unitários a Movie.fromFirestore e toFirestore
+└── widget_test.dart                  # Testes unitários a Movie.fromFirestore e toFirestore
 ```
 
-A gestão de estado usa o package **provider** (`MovieProvider` e `QuoteProvider`).
+A gestão de estado usa o package **provider** (`DataProvider` e `QuoteProvider`).
+
+Em `widgets/`, a pasta `common/` tem widgets que não dependem dos filmes e
+podem ser usados em qualquer ecrã. A pasta `specific/` tem widgets ligados
+ao domínio dos filmes.
 
 ## Modelo de dados
 
@@ -81,9 +92,17 @@ O ID do filme é o ID do documento no Firestore.
 
 ## Configuração do Firebase
 
-O projeto já inclui a configuração do Firebase (`lib/firebase_options.dart`
-e `android/app/google-services.json`), gerada com o FlutterFire CLI para
-Android, iOS, macOS, Web e Windows. Linux não está configurado.
+O projeto já inclui a configuração do Firebase para o projeto
+**`movie-library-p2`**, gerada com o FlutterFire CLI **apenas para Android**:
+
+- `lib/firebase_options.dart`: opções da app Android;
+- `android/app/google-services.json`: configuração nativa do Android;
+- `firebase.json`: registo da configuração usada pelo FlutterFire CLI.
+
+As outras plataformas (iOS, macOS, Web, Windows e Linux) não estão
+configuradas. Se a app for aberta numa delas, `DefaultFirebaseOptions`
+lança um `UnsupportedError` no arranque. Por isso, a app tem de ser
+corrida num emulador ou dispositivo Android.
 
 Para usar outro projeto Firebase:
 
@@ -100,7 +119,7 @@ Para usar outro projeto Firebase:
 
 ## Como correr
 
-Requisitos: Flutter com Dart SDK `^3.13.2` e um emulador ou dispositivo.
+Requisitos: Flutter com Dart SDK `^3.13.2` e um emulador ou dispositivo Android.
 
 ```bash
 flutter pub get      # instalar dependências

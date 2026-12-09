@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-class ApiService {
-  static const Duration requestTimeout = Duration(seconds: 6);
+import '../utils/constants.dart';
 
+class ApiService {
   Future<String> fetchRandomQuote() async {
     try {
       // TODO: done!! - Print statement to track HTTP GET request
@@ -13,7 +13,7 @@ class ApiService {
       // TimeoutException cai no catch e é usada a citação offline.
       final response = await http
           .get(Uri.parse('https://zenquotes.io/api/random'))
-          .timeout(requestTimeout);
+          .timeout(quoteRequestTimeout);
 
       print('ApiService: Resposta HTTP ${response.statusCode}');
 

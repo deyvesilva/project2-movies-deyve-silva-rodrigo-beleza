@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../models/movie.dart';
+import '../../models/movie.dart';
+import '../../utils/constants.dart';
 
 /// Cartão de um filme na lista do ecrã principal.
 class MovieCard extends StatelessWidget {
@@ -49,9 +50,9 @@ class MovieCard extends StatelessWidget {
 
   Color _getStatusColor(String status) {
     switch (status) {
-      case 'Visto':
+      case statusWatched:
         return Colors.green;
-      case 'A ver':
+      case statusWatching:
         return Colors.blue;
       default:
         return Colors.orange;

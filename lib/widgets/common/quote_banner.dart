@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../providers/quote_provider.dart';
+import '../../providers/quote_provider.dart';
 
 /// Faixa com a citação do dia, obtida da API ZenQuotes.
 class QuoteBanner extends StatelessWidget {

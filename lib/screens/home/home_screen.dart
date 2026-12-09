@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../models/movie.dart';
-import '../providers/movie_provider.dart';
-import '../utils/error_messages.dart';
-import '../widgets/movie_card.dart';
-import '../widgets/quote_banner.dart';
-import 'add_edit_screen.dart';
-import 'movie_detail_screen.dart';
+import '../../models/movie.dart';
+import '../../providers/data_provider.dart';
+import '../../utils/error_messages.dart';
+import '../../widgets/specific/movie_card.dart';
+import '../../widgets/common/quote_banner.dart';
+import '../form/add_edit_screen.dart';
+import '../detail/movie_detail_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -15,7 +15,7 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // TODO: done!! - Observar alterações do Provider para atualizar a ordenação
-    final movieProvider = context.watch<MovieProvider>();
+    final dataProvider = context.watch<DataProvider>();
 
     return Scaffold(
       appBar: AppBar(
@@ -25,7 +25,7 @@ class HomeScreen extends StatelessWidget {
         actions: [
           // TODO: done!! - Botão para alternar ordenação por rating (Crescente / Decrescente)
           IconButton(
-            tooltip: movieProvider.sortDescending
+            tooltip: dataProvider.sortDescending
                 ? 'Ordenar por Rating: Crescente'
                 : 'Ordenar por Rating: Decrescente',
             icon: Row(
@@ -33,7 +33,7 @@ class HomeScreen extends StatelessWidget {
               children: [
                 const Icon(Icons.star, color: Colors.amber, size: 20),
                 Icon(
-                  movieProvider.sortDescending
+                  dataProvider.sortDescending
                       ? Icons.arrow_downward
                       : Icons.arrow_upward,
                   size: 20,
@@ -41,7 +41,7 @@ class HomeScreen extends StatelessWidget {
               ],
             ),
             onPressed: () {
-              movieProvider.toggleSortOrder();
+              dataProvider.toggleSortOrder();
             },
           ),
         ],
@@ -54,7 +54,7 @@ class HomeScreen extends StatelessWidget {
           // Lista de filmes do Firebase
           Expanded(
             child: StreamBuilder<List<Movie>>(
-              stream: movieProvider.moviesStream,
+              stream: dataProvider.moviesStream,
               builder: (context, snapshot) {
                 // Ao trocar de Stream (mudança de ordenação) o StreamBuilder
                 // mantém os dados anteriores: só mostra o indicador se ainda

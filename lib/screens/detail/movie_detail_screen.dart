@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../models/movie.dart';
-import '../providers/movie_provider.dart';
-import 'add_edit_screen.dart';
+import '../../models/movie.dart';
+import '../../providers/data_provider.dart';
+import '../form/add_edit_screen.dart';
 
 class MovieDetailScreen extends StatefulWidget {
   final Movie movie;
@@ -57,7 +57,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
 
     if (confirmed != true || !mounted) return;
 
-    final provider = Provider.of<MovieProvider>(context, listen: false);
+    final provider = Provider.of<DataProvider>(context, listen: false);
     final messenger = ScaffoldMessenger.of(context);
     final result = await provider.deleteMovie(movie.id);
 
@@ -93,7 +93,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isLoading = context.watch<MovieProvider>().isLoading;
+    final isLoading = context.watch<DataProvider>().isLoading;
 
     return Scaffold(
       appBar: AppBar(

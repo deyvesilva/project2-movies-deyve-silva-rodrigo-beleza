@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../models/movie.dart';
-import '../providers/movie_provider.dart';
+import '../../models/movie.dart';
+import '../../providers/data_provider.dart';
+import '../../utils/constants.dart';
+import '../../utils/validators.dart';
 
 class AddEditScreen extends StatefulWidget {
   final Movie? movie;
@@ -21,26 +23,9 @@ class _AddEditScreenState extends State<AddEditScreen> {
   late TextEditingController _durationController;
   late TextEditingController _notesController;
 
-  String _status = 'Quero ver';
-  String _genre = 'Ação';
+  String _status = statusWantToWatch;
+  String _genre = defaultMovieGenre;
   double _rating = 0.0;
-
-  final List<String> _statusOptions = ['Quero ver', 'A ver', 'Visto'];
-
-  final List<String> _genreOptions = [
-    'Ação',
-    'Animação',
-    'Comédia',
-    'Documentário',
-    'Drama',
-    'Fantasia',
-    'Ficção Científica',
-    'Mistério',
-    'Romance',
-    'Terror',
-    'Thriller',
-    'Outro',
-  ];
 
   @override
   void initState() {
@@ -57,11 +42,11 @@ class _AddEditScreenState extends State<AddEditScreen> {
     _notesController = TextEditingController(text: widget.movie?.notes ?? '');
 
     if (widget.movie != null) {
-      if (_statusOptions.contains(widget.movie!.status)) {
+      if (movieStatuses.contains(widget.movie!.status)) {
         _status = widget.movie!.status;
       }
       _rating = widget.movie!.rating;
-      if (_genreOptions.contains(widget.movie!.genre)) {
+      if (movieGenres.contains(widget.movie!.genre)) {
         _genre = widget.movie!.genre;
       }
     }
@@ -107,7 +92,7 @@ class _AddEditScreenState extends State<AddEditScreen> {
     if (isEditing && !await _confirmEdit()) return;
     if (!mounted) return;
 
-    final provider = Provider.of<MovieProvider>(context, listen: false);
+    final provider = Provider.of<DataProvider>(context, listen: false);
     // Guardado antes do pop: a SnackBar continua visível no ecrã anterior.
     final messenger = ScaffoldMessenger.of(context);
 
@@ -167,24 +152,10 @@ class _AddEditScreenState extends State<AddEditScreen> {
     }
   }
 
-  String? _validateRequired(String? value, String message) {
-    return value == null || value.trim().isEmpty ? message : null;
-  }
-
-  String? _validateDuration(String? value) {
-    final text = value?.trim() ?? '';
-    if (text.isEmpty) return null; // campo opcional
-    final minutes = int.tryParse(text);
-    if (minutes == null || minutes <= 0) {
-      return 'Inteiro positivo';
-    }
-    return null;
-  }
-
   @override
   Widget build(BuildContext context) {
     final isEditing = widget.movie != null;
-    final isLoading = context.watch<MovieProvider>().isLoading;
+    final isLoading = context.watch<DataProvider>().isLoading;
 
     return Scaffold(
       appBar: AppBar(
@@ -208,10 +179,8 @@ class _AddEditScreenState extends State<AddEditScreen> {
                         border: OutlineInputBorder(),
                         prefixIcon: Icon(Icons.movie),
                       ),
-                      validator: (value) => _validateRequired(
-                        value,
-                        'Por favor, insere o título',
-                      ),
+                      validator: (value) =>
+                          validateRequired(value, 'Por favor, insere o título'),
                     ),
                     const SizedBox(height: 16),
 
@@ -222,7 +191,7 @@ class _AddEditScreenState extends State<AddEditScreen> {
                         border: OutlineInputBorder(),
                         prefixIcon: Icon(Icons.person),
                       ),
-                      validator: (value) => _validateRequired(
+                      validator: (value) => validateRequired(
                         value,
                         'Por favor, insere o realizador',
                       ),
@@ -239,7 +208,7 @@ class _AddEditScreenState extends State<AddEditScreen> {
                               labelText: 'Género',
                               border: OutlineInputBorder(),
                             ),
-                            items: _genreOptions.map((genre) {
+                            items: movieGenres.map((genre) {
                               return DropdownMenuItem(
                                 value: genre,
                                 child: Text(genre),
@@ -261,7 +230,7 @@ class _AddEditScreenState extends State<AddEditScreen> {
                               border: OutlineInputBorder(),
                               errorMaxLines: 2,
                             ),
-                            validator: _validateDuration,
+                            validator: validateDuration,
                           ),
                         ),
                       ],
@@ -274,7 +243,7 @@ class _AddEditScreenState extends State<AddEditScreen> {
                         labelText: 'Estado de Visualização',
                         border: OutlineInputBorder(),
                       ),
-                      items: _statusOptions.map((status) {
+                      items: movieStatuses.map((status) {
                         return DropdownMenuItem(
                           value: status,
                           child: Text(status),
