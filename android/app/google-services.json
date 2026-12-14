@@ -12,7 +12,20 @@
           "package_name": "com.example.movie_tracker_app"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "1082454530558-mfl15djsmo93dqdbr6l575vct2hod9sv.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.movie_tracker_app",
+            "certificate_hash": "028cc65786694334d756cc5eda5ce7dc7fe4dbfb"
+          }
+        },
+        {
+          "client_id": "1082454530558-6e1or69csd5mcsjuachsdqglt2vbsa6a.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyAJFwVnCm6Tca4XwVgjCOh_oCDIIQwYHds"
@@ -20,7 +33,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1082454530558-6e1or69csd5mcsjuachsdqglt2vbsa6a.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "1082454530558-rdr5nph5a23mq1fapu4d8e9brgvhpv9d.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.movieTrackerApp"
+              }
+            }
+          ]
         }
       }
     }

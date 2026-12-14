@@ -1,0 +1,111 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../providers/auth_provider.dart';
+
+/// Dados da conta e opção para terminar sessão.
+///
+/// Depois de terminar sessão não há navegação aqui: o StreamBuilder do
+/// main.dart fecha este ecrã e mostra o ecrã de login.
+class ProfileScreen extends StatefulWidget {
+  const ProfileScreen({super.key});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Para que "Email verificado" fique certo se o link já foi aberto.
+    context.read<AuthProvider>().reloadUser();
+  }
+
+  Future<void> _signOut() async {
+    final auth = context.read<AuthProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final result = await auth.signOut();
+    if (result != AuthResult.success) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(auth.errorMessage), backgroundColor: Colors.red),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+    final user = auth.user;
+    final primary = Theme.of(context).primaryColor;
+
+    final email = user?.email;
+    final verified = user?.emailVerified ?? false;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Perfil'),
+        backgroundColor: primary,
+        foregroundColor: Colors.white,
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16.0),
+        children: [
+          Center(
+            child: CircleAvatar(
+              radius: 40,
+              backgroundColor: primary,
+              child: const Icon(Icons.person, size: 48, color: Colors.white),
+            ),
+          ),
+          const SizedBox(height: 24),
+          Card(
+            elevation: 3,
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.email),
+                  title: const Text('Email'),
+                  subtitle: Text(email ?? 'Não definido'),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: Icon(
+                    verified ? Icons.verified : Icons.mark_email_unread,
+                    color: verified ? Colors.green : Colors.orange,
+                  ),
+                  title: const Text('Email verificado'),
+                  subtitle: Text(
+                    verified
+                        ? 'Sim'
+                        : 'Não. Abre o link que enviámos para o teu email.',
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.login),
+                  title: const Text('Fornecedor de login'),
+                  subtitle: Text(auth.providerLabel),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 32),
+          ElevatedButton.icon(
+            onPressed: auth.isLoading ? null : _signOut,
+            style: ElevatedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            icon: const Icon(Icons.logout),
+            label: const Text(
+              'Terminar sessão',
+              style: TextStyle(fontSize: 16),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

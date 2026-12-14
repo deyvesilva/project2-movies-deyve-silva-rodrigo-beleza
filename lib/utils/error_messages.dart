@@ -1,4 +1,9 @@
+import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuthException;
 import 'package:firebase_core/firebase_core.dart';
+import 'package:google_sign_in/google_sign_in.dart'
+    show GoogleSignInException, GoogleSignInExceptionCode;
+
+import 'constants.dart';
 
 /// Converte um erro (normalmente uma [FirebaseException]) numa mensagem
 /// compreensível para o utilizador, sem detalhes técnicos.
@@ -23,4 +28,75 @@ String friendlyErrorMessage(Object error, String acao) {
     }
   }
   return 'Não foi possível $acao. Tenta novamente.';
+}
+
+/// `true` se o erro corresponde ao utilizador ter cancelado o login Google.
+bool isAuthCancellation(Object error) {
+  return error is GoogleSignInException &&
+      error.code == GoogleSignInExceptionCode.canceled;
+}
+
+/// Converte um erro de autenticação (Firebase Auth ou Google Sign-In) numa
+/// mensagem em português, sem detalhes técnicos.
+String authErrorMessage(Object error) {
+  if (error is GoogleSignInException) {
+    return googleSignInErrorMessage(error.code);
+  }
+  if (error is FirebaseAuthException) {
+    return authErrorMessageForCode(error.code);
+  }
+  return 'Não foi possível concluir o pedido. Tenta novamente.';
+}
+
+/// Mensagem para um código de erro do Firebase Auth.
+String authErrorMessageForCode(String code) {
+  switch (code) {
+    case 'invalid-credential':
+    case 'wrong-password':
+    case 'user-not-found':
+    case 'INVALID_LOGIN_CREDENTIALS':
+      return 'Email ou password incorretos.';
+    case 'invalid-email':
+      return 'O email não é válido.';
+    case 'email-already-in-use':
+      return 'Já existe uma conta com este email. '
+          'Entra com ele ou recupera a password.';
+    case 'weak-password':
+      return 'A password é demasiado fraca. '
+          'Usa pelo menos $minPasswordLength caracteres.';
+    case 'network-request-failed':
+      return 'Sem ligação à Internet. Verifica a rede e tenta novamente.';
+    case 'too-many-requests':
+      return 'Demasiadas tentativas. Espera um pouco e tenta novamente.';
+    case 'user-disabled':
+      return 'Esta conta foi desativada.';
+    case 'operation-not-allowed':
+      return 'Este método de início de sessão não está ativo.';
+    case 'account-exists-with-different-credential':
+      return 'Já existe uma conta com este email, criada com outro método '
+          'de início de sessão.';
+    case 'requires-recent-login':
+      return 'Por segurança, termina a sessão e volta a entrar.';
+  }
+  return 'Não foi possível concluir o pedido. Tenta novamente.';
+}
+
+/// Mensagem para um código de erro do Google Sign-In.
+String googleSignInErrorMessage(GoogleSignInExceptionCode code) {
+  switch (code) {
+    case GoogleSignInExceptionCode.canceled:
+      return 'Início de sessão com Google cancelado.';
+    case GoogleSignInExceptionCode.interrupted:
+      return 'O início de sessão com Google foi interrompido. '
+          'Tenta novamente.';
+    case GoogleSignInExceptionCode.clientConfigurationError:
+    case GoogleSignInExceptionCode.providerConfigurationError:
+      return 'O início de sessão com Google não está bem configurado '
+          'nesta app.';
+    case GoogleSignInExceptionCode.uiUnavailable:
+      return 'Não foi possível abrir a janela do Google. Tenta novamente.';
+    default:
+      return 'Não foi possível entrar com o Google. '
+          'Verifica a ligação à Internet e tenta novamente.';
+  }
 }

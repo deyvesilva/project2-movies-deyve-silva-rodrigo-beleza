@@ -8,6 +8,7 @@ import '../../widgets/specific/movie_card.dart';
 import '../../widgets/common/quote_banner.dart';
 import '../form/add_edit_screen.dart';
 import '../detail/movie_detail_screen.dart';
+import '../profile/profile_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -42,6 +43,16 @@ class HomeScreen extends StatelessWidget {
             ),
             onPressed: () {
               dataProvider.toggleSortOrder();
+            },
+          ),
+          IconButton(
+            tooltip: 'Perfil',
+            icon: const Icon(Icons.account_circle),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const ProfileScreen()),
+              );
             },
           ),
         ],

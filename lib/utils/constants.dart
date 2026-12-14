@@ -42,3 +42,8 @@ const Duration firestoreWriteTimeout = Duration(seconds: 8);
 
 /// Tempo máximo à espera da resposta da API ZenQuotes.
 const Duration quoteRequestTimeout = Duration(seconds: 6);
+
+// Autenticação
+
+/// Comprimento mínimo da password (o mínimo exigido pelo Firebase Auth).
+const int minPasswordLength = 6;
