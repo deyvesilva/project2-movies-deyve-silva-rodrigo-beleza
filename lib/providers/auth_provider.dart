@@ -39,9 +39,14 @@ class AuthProvider with ChangeNotifier {
 
   /// Nome legível do fornecedor de login do utilizador atual.
   String get providerLabel {
-    final ids = user?.providerData.map((info) => info.providerId) ?? [];
-    if (ids.contains('google.com')) return 'Google';
-    if (ids.contains('password')) return 'Email e password';
+    final current = user;
+    if (current == null) return 'Desconhecido';
+    switch (AuthService.providerIdOf(current)) {
+      case 'google.com':
+        return 'Google';
+      case 'password':
+        return 'Email e password';
+    }
     return 'Desconhecido';
   }
 

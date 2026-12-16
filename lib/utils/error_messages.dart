@@ -22,6 +22,15 @@ String friendlyErrorMessage(Object error, String acao) {
         return 'Não foi possível $acao: o filme já não existe.';
       case 'deadline-exceeded':
         return 'O servidor demorou demasiado a responder. Tenta novamente.';
+      case 'failed-precondition':
+        // Normalmente falta um índice composto (ver firestore.indexes.json).
+        return 'Não foi possível $acao: a base de dados ainda não está '
+            'preparada para esta consulta. Tenta mais tarde.';
+      case 'aborted':
+        return 'Não foi possível $acao porque os dados mudaram entretanto. '
+            'Tenta novamente.';
+      case 'unauthenticated':
+        return 'A sessão terminou. Volta a entrar para $acao.';
       case 'resource-exhausted':
         return 'Foi atingido o limite de utilização do serviço. '
             'Tenta mais tarde.';

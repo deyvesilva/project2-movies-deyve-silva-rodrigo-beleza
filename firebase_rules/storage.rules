@@ -1,0 +1,22 @@
+rules_version = '2';
+
+// Regras do Firebase Storage da app Movie Tracker.
+//
+// Cada utilizador só lê e escreve na sua pasta users/{uid}/.
+// Só são aceites imagens, com no máximo 5 MB. Apagar não tem limites de
+// tipo nem de tamanho (não há ficheiro novo para verificar).
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    match /users/{userId}/{allPaths=**} {
+      allow read, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+  }
+}

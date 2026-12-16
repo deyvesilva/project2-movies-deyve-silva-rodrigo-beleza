@@ -47,3 +47,11 @@ const Duration quoteRequestTimeout = Duration(seconds: 6);
 
 /// Comprimento mínimo da password (o mínimo exigido pelo Firebase Auth).
 const int minPasswordLength = 6;
+
+// Firestore
+
+/// Número máximo de filmes pedidos de cada vez na lista do ecrã principal.
+const int moviesQueryLimit = 50;
+
+/// Número máximo de operações num batch write do Firestore.
+const int firestoreBatchLimit = 500;

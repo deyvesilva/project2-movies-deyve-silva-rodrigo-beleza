@@ -19,6 +19,19 @@ class AuthService {
     return _googleInit ??= _googleSignIn.initialize();
   }
 
+  /// Fornecedor de login principal de [user]: `google.com`, `password` ou
+  /// `unknown`. Se a conta tiver os dois, conta o Google.
+  static String providerIdOf(User user) {
+    final ids = user.providerData.map((info) => info.providerId);
+    if (ids.contains(GoogleAuthProvider.PROVIDER_ID)) {
+      return GoogleAuthProvider.PROVIDER_ID;
+    }
+    if (ids.contains(EmailAuthProvider.PROVIDER_ID)) {
+      return EmailAuthProvider.PROVIDER_ID;
+    }
+    return 'unknown';
+  }
+
   Stream<User?> authStateChanges() => _auth.authStateChanges();
 
   User? get currentUser => _auth.currentUser;

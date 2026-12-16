@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
+import '../../providers/data_provider.dart';
 
 /// Dados da conta e opção para terminar sessão.
 ///
@@ -41,6 +42,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     final email = user?.email;
     final verified = user?.emailVerified ?? false;
+    final movieCountStream = context.watch<DataProvider>().movieCountStream;
 
     return Scaffold(
       appBar: AppBar(
@@ -86,6 +88,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   leading: const Icon(Icons.login),
                   title: const Text('Fornecedor de login'),
                   subtitle: Text(auth.providerLabel),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.movie),
+                  title: const Text('Filmes guardados'),
+                  // Contador users/{uid}.movieCount, em tempo real.
+                  subtitle: StreamBuilder<int>(
+                    stream: movieCountStream,
+                    builder: (context, snapshot) {
+                      if (snapshot.hasError) return const Text('Indisponível');
+                      if (!snapshot.hasData) return const Text('A carregar...');
+                      return Text('${snapshot.data}');
+                    },
+                  ),
                 ),
               ],
             ),

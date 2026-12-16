@@ -1,0 +1,37 @@
+rules_version = '2';
+
+// Regras do Cloud Firestore da app Movie Tracker.
+//
+// Cada utilizador só lê e escreve os seus dados:
+//   users/{uid}                  email, fornecedor, createdAt, movieCount
+//   users/{uid}/movies/{movieId} filmes (título não vazio, avaliação 0 a 5)
+// Tudo o resto, incluindo a antiga coleção "movies", fica bloqueado.
+//
+// Não se usa "users/{uid}/{document=**}": as regras somam-se, e um
+// wildcard recursivo deixaria escrever filmes sem passar pela validação.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    function isValidMovie(movie) {
+      return movie.title is string
+        && movie.title.trim().size() > 0
+        && movie.rating is number
+        && movie.rating >= 0
+        && movie.rating <= 5;
+    }
+
+    match /users/{userId} {
+      allow read, write: if isOwner(userId);
+
+      match /movies/{movieId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && isValidMovie(request.resource.data);
+      }
+    }
+  }
+}
