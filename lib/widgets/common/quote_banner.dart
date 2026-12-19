@@ -3,68 +3,107 @@ import 'package:provider/provider.dart';
 
 import '../../providers/quote_provider.dart';
 
-/// Faixa com a citação do dia, obtida da API ZenQuotes.
+/// Faixa com a citação do dia (API ZenQuotes), o botão "Nova citação" e o
+/// botão para abrir a lista de citações.
 class QuoteBanner extends StatelessWidget {
-  const QuoteBanner({super.key});
+  const QuoteBanner({super.key, this.onShowAll});
+
+  /// Abre a lista de citações (botão "Ver citações"). Sem ele, o botão não
+  /// aparece.
+  final VoidCallback? onShowAll;
+
+  static String _label(QuoteSource source) {
+    switch (source) {
+      case QuoteSource.today:
+        return 'Citação do dia';
+      case QuoteSource.random:
+        return 'Citação aleatória';
+      case QuoteSource.cached:
+        return 'Citação guardada';
+      case QuoteSource.fallback:
+        return 'Modo offline';
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final quoteProvider = context.watch<QuoteProvider>();
     final primary = Theme.of(context).primaryColor;
+    final quote = quoteProvider.currentQuote;
+    final isLoading = quoteProvider.isLoading;
+    final error = quoteProvider.errorMessage;
 
-    // Integração da API Externa com FutureBuilder (o Future vem do Provider)
-    return FutureBuilder<String>(
-      future: quoteProvider.quoteFuture,
-      builder: (context, snapshot) {
-        final isLoading = snapshot.connectionState == ConnectionState.waiting;
-
-        return Container(
-          width: double.infinity,
-          margin: const EdgeInsets.all(12),
-          padding: const EdgeInsets.fromLTRB(16, 16, 8, 4),
-          decoration: BoxDecoration(
-            color: primary.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: primary.withValues(alpha: 0.3)),
-          ),
-          child: Column(
-            children: [
-              if (isLoading)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 8.0),
-                  child: LinearProgressIndicator(),
-                )
-              else
-                Padding(
-                  padding: const EdgeInsets.only(right: 8.0),
-                  child: Text(
-                    snapshot.data ?? 'Bem-vindo à tua biblioteca!',
-                    style: const TextStyle(
-                      fontStyle: FontStyle.italic,
-                      fontSize: 14,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
+      decoration: BoxDecoration(
+        color: primary.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: primary.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        children: [
+          if (isLoading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8.0),
+              child: LinearProgressIndicator(),
+            )
+          else ...[
+            Text(
+              _label(quoteProvider.source),
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: primary,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Padding(
+              padding: const EdgeInsets.only(right: 8.0),
+              child: Text(
+                '"${quote.text}"\n- ${quote.author}',
+                style: const TextStyle(
+                  fontStyle: FontStyle.italic,
+                  fontSize: 14,
                 ),
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'Citações: zenquotes.io',
-                      style: TextStyle(fontSize: 11, color: Colors.grey),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Nova citação',
-                    icon: const Icon(Icons.refresh, size: 20),
-                    onPressed: isLoading ? null : quoteProvider.refreshQuote,
-                  ),
-                ],
+                textAlign: TextAlign.center,
+              ),
+            ),
+            if (error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6, right: 8),
+                child: Text(
+                  error,
+                  style: TextStyle(fontSize: 12, color: Colors.orange.shade900),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+          ],
+          Row(
+            children: [
+              // Atribuição obrigatória da API gratuita da ZenQuotes.
+              const Expanded(
+                child: Text(
+                  'Citações: zenquotes.io',
+                  style: TextStyle(fontSize: 11, color: Colors.grey),
+                ),
+              ),
+              if (onShowAll != null)
+                IconButton(
+                  tooltip: 'Ver citações',
+                  icon: const Icon(Icons.format_quote, size: 20),
+                  onPressed: onShowAll,
+                ),
+              IconButton(
+                tooltip: 'Nova citação',
+                icon: const Icon(Icons.refresh, size: 20),
+                onPressed: isLoading ? null : quoteProvider.loadRandomQuote,
               ),
             ],
           ),
-        );
-      },
+        ],
+      ),
     );
   }
 }

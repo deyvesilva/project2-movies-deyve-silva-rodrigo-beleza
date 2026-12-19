@@ -6,9 +6,9 @@ para o Midterm de Sistemas Móveis Empresariais (ULHT).
 Para usar a app é preciso iniciar sessão com **Firebase Authentication**
 (email e password ou conta Google). Cada utilizador tem a sua biblioteca no
 **Cloud Firestore** (`users/{uid}/movies`), atualizada em tempo real e
-protegida por regras de segurança: ninguém vê os filmes de outra conta. No
-topo do ecrã principal aparece uma citação inspiradora obtida da API pública
-**ZenQuotes**.
+protegida por regras de segurança: ninguém vê os filmes de outra conta. A API
+pública **ZenQuotes** mostra a citação do dia no ecrã principal e permite
+inserir citações nas notas dos filmes (ver [API externa](#api-externa-zenquotes)).
 
 ## Ecrãs
 
@@ -17,9 +17,10 @@ topo do ecrã principal aparece uma citação inspiradora obtida da API pública
 | Entrar | `lib/screens/auth/login_screen.dart` | Login com email e password, botão **Entrar com Google**, recuperação de password ("Esqueceste-te da password?") e ligação para o registo. |
 | Criar conta | `lib/screens/auth/register_screen.dart` | Registo com email, password e confirmação. Envia o email de verificação, sem impedir a entrada na app. |
 | Perfil | `lib/screens/profile/profile_screen.dart` | Email, se o email está verificado, fornecedor de login (Google ou email e password) e número de filmes guardados, com o botão **Terminar sessão**. Abre-se pelo ícone de perfil no ecrã principal. |
-| Biblioteca (principal) | `lib/screens/home/home_screen.dart` | Citação da ZenQuotes, filtro por estado (Todos, Quero ver, A ver, Visto), lista de filmes ordenada pela avaliação, botão para alternar a ordenação (crescente/decrescente), ação **Marcar todos como vistos** (✓✓), acesso ao perfil e botão **+** para adicionar um filme. |
+| Biblioteca (principal) | `lib/screens/home/home_screen.dart` | Citação do dia da ZenQuotes (com os botões **Nova citação** ↻ e **Ver citações** ❝), filtro por estado (Todos, Quero ver, A ver, Visto), lista de filmes ordenada pela avaliação, botão para alternar a ordenação (crescente/decrescente), ação **Marcar todos como vistos** (✓✓), acesso ao perfil e botão **+** para adicionar um filme. |
 | Detalhes do filme | `lib/screens/detail/movie_detail_screen.dart` | Mostra todos os dados do filme, com botões para editar e para apagar (com diálogo de confirmação). |
-| Adicionar / Editar filme | `lib/screens/form/add_edit_screen.dart` | Formulário com título, realizador, género, duração, estado de visualização, avaliação (0 a 5 estrelas) e notas pessoais. Tem botões **Guardar Filme** e **Cancelar**. |
+| Adicionar / Editar filme | `lib/screens/form/add_edit_screen.dart` | Formulário com título, realizador, género, duração, estado de visualização, avaliação (0 a 5 estrelas) e notas pessoais. Por baixo das notas, **Inserir citação nas notas** acrescenta a citação mostrada no ecrã principal e **Escolher outra** abre o ecrã de citações. Tem botões **Guardar Filme** e **Cancelar**. |
+| Citações | `lib/screens/quotes/quotes_screen.dart` | Lista do lote de 50 citações (guardado durante 24 horas), com "puxar para atualizar". Aberto pelo formulário, um toque acrescenta a citação às notas do filme; aberto pelo ecrã principal, mostra-a num diálogo com a opção **Copiar**. |
 
 ## Funcionalidades
 
@@ -66,9 +67,11 @@ topo do ecrã principal aparece uma citação inspiradora obtida da API pública
   vistos); sem rede, a lista para marcar como vistos vem da cache local.
 - **Erros compreensíveis**: os erros do Firebase (por exemplo `permission-denied`
   ou `unavailable`) são mostrados com mensagens em português, sem texto técnico.
-- **Citação do dia**: pedida uma vez e guardada no Provider; o botão ↻ pede
-  uma nova citação. Sem rede (tempo limite de 6 segundos) é mostrada uma
-  citação offline.
+- **Citações (API ZenQuotes)**: citação do dia no ecrã principal (pedida
+  uma vez por dia), citação aleatória no botão ↻, lote de 50 citações no
+  ecrã de citações e inserção de citações nas notas dos filmes. Cache local,
+  limite de pedidos e funcionamento sem rede descritos em
+  [API externa](#api-externa-zenquotes).
 
 ## Estrutura de pastas
 
@@ -77,11 +80,12 @@ lib/
 ├── main.dart                         # Inicializa o Firebase e regista os Providers
 ├── firebase_options.dart             # Configuração gerada pelo FlutterFire CLI (só Android)
 ├── models/
-│   └── movie.dart                    # Modelo Movie + conversão de/para Firestore
+│   ├── movie.dart                    # Modelo Movie + conversão de/para Firestore
+│   └── quote.dart                    # Modelo Quote (texto e autor) + leitura do JSON da ZenQuotes
 ├── providers/
 │   ├── auth_provider.dart            # Sessão: utilizador atual, login, registo e erros
 │   ├── data_provider.dart            # Filmes do utilizador atual: streams, filtro, ordenação e escritas
-│   └── quote_provider.dart           # Guarda o pedido da citação da ZenQuotes
+│   └── quote_provider.dart           # Citação do dia, citação aleatória e lote (com cache e reserva)
 ├── screens/
 │   ├── auth/
 │   │   ├── login_screen.dart         # Login (email/password e Google) e recuperação de password
@@ -92,24 +96,31 @@ lib/
 │   │   └── movie_detail_screen.dart  # Detalhes de um filme
 │   ├── form/
 │   │   └── add_edit_screen.dart      # Formulário para adicionar/editar
-│   └── profile/
-│       └── profile_screen.dart       # Dados da conta e "Terminar sessão"
+│   ├── profile/
+│   │   └── profile_screen.dart       # Dados da conta e "Terminar sessão"
+│   └── quotes/
+│       └── quotes_screen.dart        # Lote de citações (ver, copiar ou inserir nas notas)
 ├── services/
 │   ├── auth_service.dart             # Firebase Auth e Google Sign-In
 │   ├── firestore_service.dart        # users/{uid} e users/{uid}/movies: consultas, batches e transaction
-│   └── api_service.dart              # Pedido HTTP à API ZenQuotes
+│   ├── api_service.dart              # Pedidos à ZenQuotes (random, today, quotes) e QuoteApiException
+│   ├── quote_cache.dart              # Cache das citações (shared_preferences) e regras de validade
+│   └── rate_limiter.dart             # Limite de 5 pedidos por 30 segundos no cliente
 ├── utils/
-│   ├── constants.dart                # Géneros, estados, tempos limite, password e limites do Firestore
-│   ├── error_messages.dart           # Converte erros do Firebase e do login em mensagens legíveis
+│   ├── constants.dart                # Géneros, estados, tempos limite, password e limites do Firestore e da ZenQuotes
+│   ├── error_messages.dart           # Converte erros do Firebase, do login e da API de citações em mensagens legíveis
 │   └── validators.dart               # Validações dos formulários (filmes, email e password)
 └── widgets/
     ├── common/
-    │   └── quote_banner.dart         # Faixa com a citação e o botão "Nova citação"
+    │   └── quote_banner.dart         # Faixa com a citação e os botões "Nova citação" e "Ver citações"
     └── specific/
         └── movie_card.dart           # Cartão de um filme na lista
 test/
 ├── auth_error_messages_test.dart     # Mensagens dos erros de autenticação
 ├── data_layer_test.dart              # Divisão em batches, erros do Firestore e DataProvider sem sessão
+├── quote_api_test.dart               # Respostas da ZenQuotes, limite de pedidos, cache e QuoteProvider
+├── fixtures/
+│   └── zenquotes_quotes.json         # Resposta real de /api/quotes (50 citações)
 ├── validators_test.dart              # Validações dos formulários
 └── widget_test.dart                  # Testes unitários a Movie.fromFirestore e toFirestore
 firebase_rules/
@@ -278,23 +289,129 @@ flutter analyze      # análise estática
 ## API externa: ZenQuotes
 
 - **Site:** [https://zenquotes.io](https://zenquotes.io)
-- **Endpoint usado:** `GET https://zenquotes.io/api/random`, que devolve uma
-  citação aleatória (`q`) e o respetivo autor (`a`).
-- **Onde é usada:** `lib/services/api_service.dart`, chamada através do
-  `QuoteProvider` e mostrada pelo widget `QuoteBanner` no ecrã principal.
+- **Chave:** não é precisa (plano gratuito), por isso não há segredos no código.
+- **Código:** `lib/services/api_service.dart` (pedidos e erros),
+  `lib/services/rate_limiter.dart` (limite de pedidos),
+  `lib/services/quote_cache.dart` (cache) e
+  `lib/providers/quote_provider.dart` (o que se mostra e quando se pede).
 
-**Porque foi escolhida:**
+**Porque foi escolhida:** é gratuita e sem registo, devolve um JSON simples
+(fácil de tratar com o package `http`), e as citações encaixam nas notas
+pessoais dos filmes sem mexer nos dados do Firestore.
 
-- é gratuita e não precisa de chave de API nem de registo, por isso não há
-  segredos no código;
-- a resposta é um JSON simples, fácil de tratar com o package `http`;
-- dá um toque pessoal ao ecrã principal sem interferir com os dados dos filmes;
-- se o pedido falhar ou demorar, a app mostra uma citação offline e continua
-  a funcionar normalmente.
+**Atribuição:** o plano gratuito obriga a identificar a fonte. A app mostra
+"Citações: zenquotes.io" na faixa do ecrã principal e no ecrã de citações.
 
-A app mostra a indicação "Citações: zenquotes.io" para identificar a fonte.
+### Endpoints
+
+Os três devolvem uma **lista JSON** de objetos com `q` (texto da citação) e
+`a` (autor). A app só usa `q` e `a`; os outros campos (`h` = HTML, `i` =
+imagem do autor, `c` = número de caracteres, `date`) são ignorados.
+
+| Método | Endpoint | Devolve | Onde é usado |
+|--------|----------|---------|--------------|
+| `fetchTodayQuote()` | `GET /api/today` | A citação do dia (a mesma durante todo o dia) | Faixa do ecrã principal, ao abrir a app |
+| `fetchRandomQuote()` | `GET /api/random` | Uma citação aleatória | Botão **Nova citação** (↻) na faixa |
+| `fetchQuotes()` | `GET /api/quotes` | Um lote de 50 citações aleatórias | Ecrã de citações e reserva sem rede |
+
+URL base: `https://zenquotes.io/api`. Exemplos de respostas reais (16/12/2026):
+
+`GET https://zenquotes.io/api/today`
+
+```json
+[{"q":"A dream you dream alone is only a dream. A dream you dream together is reality.","a":"Yoko Ono","i":"https:\/\/zenquotes.io\/img\/yoko-ono.jpg","h":"<blockquote>&ldquo;A dream you dream alone is only a dream. A dream you dream together is reality.&rdquo; &mdash; <footer>Yoko Ono<\/footer><\/blockquote>","date":"2026-12-16"}]
+```
+
+`GET https://zenquotes.io/api/random`
+
+```json
+[{"q":"Whatever your heart clings to and confides in, that is really your God.","a":"Martin Luther","h":"<blockquote>&ldquo;Whatever your heart clings to and confides in, that is really your God.&rdquo; &mdash; <footer>Martin Luther<\/footer><\/blockquote>"}]
+```
+
+`GET https://zenquotes.io/api/quotes` (excerto: são 50 elementos; a resposta
+completa está em `test/fixtures/zenquotes_quotes.json`)
+
+```json
+[{"q":"A pessimist is one who makes difficulties of his opportunities and an optimist is one who makes opportunities of his difficulties.","a":"Harry S. Truman","c":130,"h":"<blockquote>&ldquo;A pessimist is one who makes difficulties of his opportunities and an optimist is one who makes opportunities of his difficulties.&rdquo; &mdash; <footer>Harry S. Truman</footer></blockquote>"},
+ {"q":"Well done is better than well said.","a":"Benjamin Franklin","c":35,"h":"<blockquote>&ldquo;Well done is better than well said.&rdquo; &mdash; <footer>Benjamin Franklin</footer></blockquote>"},
+ ...]
+```
+
+O `/api/random` responde com `Content-Type: application/json`, sem charset.
+Nesse caso o package `http` descodificaria o texto como latin1 e estragaria
+os acentos e as aspas tipográficas, por isso a app descodifica sempre os bytes
+como UTF-8.
+
+### Limite de pedidos
+
+O plano gratuito aceita **5 pedidos por 30 segundos por IP**. Acima disso, a
+ZenQuotes responde com **HTTP 429** e, no lugar da citação, uma mensagem
+(resposta real):
+
+```json
+[{"q":"Too many requests. Obtain an auth key for unlimited access.","a":"zenquotes.io","h":"Too many requests. Obtain an auth key for unlimited access @ zenquotes.io"}]
+```
+
+A app protege-se de três formas:
+
+1. **No cliente:** todos os pedidos passam por um `RateLimiter` (janela
+   deslizante de 30 segundos). O 6.º pedido dentro da janela não chega a ser
+   feito.
+2. **Na resposta:** tanto o HTTP 429 como a mensagem "Too many requests" (com
+   o autor `zenquotes.io`, mesmo que venha com HTTP 200) contam como limite
+   atingido. A mensagem nunca é mostrada como se fosse uma citação.
+3. **Depois de um limite do servidor:** a app não faz mais pedidos durante 30
+   segundos (`RateLimiter.blockFor`), mesmo que ainda tenha vagas do seu lado.
+   Isto acontece, por exemplo, se outros pedidos saírem do mesmo IP.
+
+Com a cache, o uso normal fica muito abaixo do limite: ao abrir a app há no
+máximo 2 pedidos (citação do dia e lote), e no resto do dia só o botão ↻ e o
+"puxar para atualizar" fazem pedidos.
+
+### Cache local
+
+A cache usa o package `shared_preferences` e fica no dispositivo (é a mesma
+para todas as contas, porque as citações não são dados pessoais).
+
+| Chave | Conteúdo | Validade |
+|-------|----------|----------|
+| `quote_cache.daily` | Citação do dia + dia local em que foi obtida (`aaaa-mm-dd`) | Até o dia mudar: `/api/today` só volta a ser pedido no dia seguinte |
+| `quote_cache.batch` | Lote de 50 citações + momento da obtenção | 24 horas: o lote só volta a ser pedido quando tiver 24 horas ou mais (ou ao puxar para atualizar no ecrã de citações) |
+
+O dia conta pelo relógio do dispositivo (hora local), e não pelo campo `date`
+da API, para mudar à meia-noite de quem usa a app. Se a data guardada do
+lote estiver no futuro (relógio mudado), o lote conta como expirado. Dados
+estragados na cache são ignorados.
+
+Um lote expirado **não é apagado**: se não for possível obter um novo, ainda
+serve como reserva sem rede.
+
+### Erros e funcionamento sem rede
+
+Os erros são lançados como `QuoteApiException`, com um tipo, e convertidos em
+mensagens por `quoteErrorMessage` (`lib/utils/error_messages.dart`):
+
+| Tipo | Quando | Mensagem |
+|------|--------|----------|
+| `noConnection` | Sem Internet (`ClientException`) | "Sem ligação à Internet." |
+| `timeout` | Sem resposta em 6 s (`random`, `today`) ou 30 s (`quotes`, que nos testes chegou a demorar ~20 s) | "O serviço de citações demorou demasiado a responder." |
+| `rateLimited` | Limite no cliente, HTTP 429 ou "Too many requests" | "Foram pedidas demasiadas citações em pouco tempo. Espera meio minuto." |
+| `server` | Outro código HTTP que não 200 | "O serviço de citações está indisponível de momento." |
+| `invalidResponse` | JSON inválido, lista vazia, ou sem `q` ou `a` | "O serviço de citações devolveu uma resposta inválida." |
+
+Quando a citação do dia ou a aleatória falham, o `QuoteProvider` mostra, por
+esta ordem:
+
+1. uma citação do **lote guardado** (diferente da atual), com a etiqueta
+   "Citação guardada" e o aviso "… A mostrar uma citação guardada.";
+2. se não houver lote, a frase de reserva "A vida é como um filme, escreve o
+   teu próprio final." (etiqueta "Modo offline"), com o aviso do erro.
+
+No ecrã de citações, se o lote não puder ser atualizado, continuam a
+aparecer as citações guardadas, com o aviso do erro. Se não houver nenhuma,
+aparece o botão **Tentar novamente**. Os erros da API nunca afetam os filmes.
 
 ## Dependências
 
 `firebase_core`, `cloud_firestore`, `firebase_auth`, `google_sign_in`, `provider`,
-`http` e `cupertino_icons`.
+`http`, `shared_preferences` (cache das citações) e `cupertino_icons`.

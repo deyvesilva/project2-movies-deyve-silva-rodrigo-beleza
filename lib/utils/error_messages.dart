@@ -3,6 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:google_sign_in/google_sign_in.dart'
     show GoogleSignInException, GoogleSignInExceptionCode;
 
+import '../services/api_service.dart' show QuoteApiErrorType, QuoteApiException;
 import 'constants.dart';
 
 /// Converte um erro (normalmente uma [FirebaseException]) numa mensagem
@@ -108,4 +109,24 @@ String googleSignInErrorMessage(GoogleSignInExceptionCode code) {
       return 'Não foi possível entrar com o Google. '
           'Verifica a ligação à Internet e tenta novamente.';
   }
+}
+
+/// Mensagem para um erro da API de citações (ZenQuotes).
+String quoteErrorMessage(Object error) {
+  if (error is QuoteApiException) {
+    switch (error.type) {
+      case QuoteApiErrorType.noConnection:
+        return 'Sem ligação à Internet.';
+      case QuoteApiErrorType.timeout:
+        return 'O serviço de citações demorou demasiado a responder.';
+      case QuoteApiErrorType.rateLimited:
+        return 'Foram pedidas demasiadas citações em pouco tempo. '
+            'Espera meio minuto.';
+      case QuoteApiErrorType.server:
+        return 'O serviço de citações está indisponível de momento.';
+      case QuoteApiErrorType.invalidResponse:
+        return 'O serviço de citações devolveu uma resposta inválida.';
+    }
+  }
+  return 'Não foi possível obter uma citação.';
 }

@@ -21,7 +21,8 @@ void main() async {
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => DataProvider()),
-        ChangeNotifierProvider(create: (_) => QuoteProvider()),
+        // init(): citação do dia (cache ou API) e lote de citações.
+        ChangeNotifierProvider(create: (_) => QuoteProvider()..init()),
       ],
       child: const MovieTrackerApp(),
     ),

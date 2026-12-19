@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/movie.dart';
+import '../../models/quote.dart';
 import '../../providers/data_provider.dart';
+import '../../providers/quote_provider.dart';
 import '../../utils/constants.dart';
 import '../../utils/validators.dart';
+import '../quotes/quotes_screen.dart';
 
 class AddEditScreen extends StatefulWidget {
   final Movie? movie;
@@ -59,6 +62,35 @@ class _AddEditScreenState extends State<AddEditScreen> {
     _durationController.dispose();
     _notesController.dispose();
     super.dispose();
+  }
+
+  /// Acrescenta [quote] (com o autor) ao fim das notas, numa linha nova.
+  void _appendQuoteToNotes(Quote quote) {
+    final current = _notesController.text.trimRight();
+    final text = current.isEmpty
+        ? quote.formatted
+        : '$current\n${quote.formatted}';
+    _notesController.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Citação inserida nas notas.'),
+        duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
+  /// Abre o ecrã de citações em modo de escolha e insere a escolhida.
+  Future<void> _pickQuoteForNotes() async {
+    final quote = await Navigator.push<Quote>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const QuotesScreen(selectForNotes: true),
+      ),
+    );
+    if (quote != null && mounted) _appendQuoteToNotes(quote);
   }
 
   // Pede confirmação antes de guardar as alterações a um filme existente.
@@ -156,6 +188,7 @@ class _AddEditScreenState extends State<AddEditScreen> {
   Widget build(BuildContext context) {
     final isEditing = widget.movie != null;
     final isLoading = context.watch<DataProvider>().isLoading;
+    final quoteProvider = context.watch<QuoteProvider>();
 
     return Scaffold(
       appBar: AppBar(
@@ -272,14 +305,35 @@ class _AddEditScreenState extends State<AddEditScreen> {
 
                     TextFormField(
                       controller: _notesController,
-                      maxLines: 3,
+                      minLines: 3,
+                      maxLines: 8,
                       decoration: const InputDecoration(
                         labelText: 'Notas Pessoais',
                         border: OutlineInputBorder(),
                         alignLabelWithHint: true,
                       ),
                     ),
-                    const SizedBox(height: 32),
+                    // API externa: citações da ZenQuotes nas notas.
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        TextButton.icon(
+                          onPressed: quoteProvider.isLoading
+                              ? null
+                              : () => _appendQuoteToNotes(
+                                  quoteProvider.currentQuote,
+                                ),
+                          icon: const Icon(Icons.format_quote),
+                          label: const Text('Inserir citação nas notas'),
+                        ),
+                        TextButton.icon(
+                          onPressed: _pickQuoteForNotes,
+                          icon: const Icon(Icons.list),
+                          label: const Text('Escolher outra'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
 
                     Row(
                       children: [

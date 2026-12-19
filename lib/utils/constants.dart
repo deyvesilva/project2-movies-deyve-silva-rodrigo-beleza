@@ -40,8 +40,25 @@ const List<String> movieStatuses = [
 /// Tempo máximo à espera da confirmação do servidor numa escrita no Firestore.
 const Duration firestoreWriteTimeout = Duration(seconds: 8);
 
-/// Tempo máximo à espera da resposta da API ZenQuotes.
+/// Tempo máximo à espera da resposta da API ZenQuotes (`/api/random` e
+/// `/api/today`).
 const Duration quoteRequestTimeout = Duration(seconds: 6);
+
+/// Tempo máximo à espera do lote de 50 citações (`/api/quotes`). A resposta
+/// é maior e, nos testes, chegou a demorar cerca de 20 segundos.
+const Duration quoteBatchRequestTimeout = Duration(seconds: 30);
+
+// API ZenQuotes
+
+/// Máximo de pedidos à ZenQuotes em cada [quoteApiWindow] (o limite da API
+/// gratuita é de 5 pedidos por 30 segundos por IP).
+const int quoteApiMaxRequests = 5;
+
+/// Janela do limite de pedidos à ZenQuotes.
+const Duration quoteApiWindow = Duration(seconds: 30);
+
+/// Durante quanto tempo o lote de citações guardado na cache é válido.
+const Duration quoteBatchMaxAge = Duration(hours: 24);
 
 // Autenticação
 

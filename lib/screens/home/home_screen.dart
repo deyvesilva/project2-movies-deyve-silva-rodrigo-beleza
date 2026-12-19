@@ -10,6 +10,7 @@ import '../../widgets/common/quote_banner.dart';
 import '../form/add_edit_screen.dart';
 import '../detail/movie_detail_screen.dart';
 import '../profile/profile_screen.dart';
+import '../quotes/quotes_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -131,8 +132,15 @@ class HomeScreen extends StatelessWidget {
       ),
       body: Column(
         children: [
-          // Integração da API Externa (citação guardada no QuoteProvider)
-          const QuoteBanner(),
+          // API externa: citação do dia (QuoteProvider) e acesso às citações.
+          QuoteBanner(
+            onShowAll: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const QuotesScreen()),
+              );
+            },
+          ),
 
           _StatusFilterBar(
             selected: dataProvider.statusFilter,
