@@ -1,364 +1,550 @@
 # Movie Tracker 🎬
 
-Aplicação Flutter para gerir uma biblioteca pessoal de filmes, desenvolvida
-para o Midterm de Sistemas Móveis Empresariais (ULHT).
+## 1. Visão geral
 
-Para usar a app é preciso iniciar sessão com **Firebase Authentication**
-(email e password ou conta Google). Cada utilizador tem a sua biblioteca no
-**Cloud Firestore** (`users/{uid}/movies`), atualizada em tempo real e
-protegida por regras de segurança: ninguém vê os filmes de outra conta. A API
-pública **ZenQuotes** mostra a citação do dia no ecrã principal e permite
-inserir citações nas notas dos filmes (ver [API externa](#api-externa-zenquotes)).
-Cada filme pode ter um poster, tirado com a câmara ou escolhido da galeria e
-guardado no **Firebase Storage** (ver [Posters](#posters-firebase-storage)).
+O Movie Tracker é uma aplicação Android, feita em Flutter, para gerir uma
+biblioteca pessoal de filmes. Foi desenvolvida no Projeto 2 da unidade
+curricular Sistemas Móveis Empresariais, na Universidade Lusófona.
 
-## Ecrãs
+Para usar a app é preciso iniciar sessão com o Firebase Authentication, com
+email e password ou com uma conta Google. O registo envia um email de
+verificação e o ecrã de entrada permite recuperar a password. Cada utilizador
+tem a sua própria biblioteca no Cloud Firestore, atualizada em tempo real e
+protegida por regras de segurança: ninguém vê os filmes de outra conta.
 
-| Ecrã | Ficheiro | Descrição |
-|------|----------|-----------|
-| Entrar | `lib/screens/auth/login_screen.dart` | Login com email e password, botão **Entrar com Google**, recuperação de password ("Esqueceste-te da password?") e ligação para o registo. |
-| Criar conta | `lib/screens/auth/register_screen.dart` | Registo com email, password e confirmação. Envia o email de verificação, sem impedir a entrada na app. |
-| Bloqueio | `lib/screens/auth/lock_screen.dart` | Pede a biometria quando o bloqueio está ligado (ao abrir a app e ao voltar depois de mais de 30 segundos fora dela). Tem os botões **Tentar de novo** e **Terminar sessão**. |
-| Perfil | `lib/screens/profile/profile_screen.dart` | Só os dados da conta: email, se o email está verificado, fornecedor de login (Google ou email e password), número de filmes guardados e botão **Terminar sessão**. Abre-se pelo ícone de perfil no ecrã principal. |
-| Definições | `lib/screens/settings/settings_screen.dart` | **Tema** (Sistema, Claro, Escuro), **Ordenação por omissão** da lista (decrescente ou crescente) e interruptor **Bloquear a app com biometria**. Abre-se pelo ícone ⚙ no ecrã principal. Ver [Definições e modo escuro](#definições-e-modo-escuro). |
-| Biblioteca (principal) | `lib/screens/home/home_screen.dart` | Citação do dia da ZenQuotes (com os botões **Nova citação** ↻ e **Ver citações** ❝), filtro por estado (Todos, Quero ver, A ver, Visto), lista de filmes ordenada pela avaliação, botão para alternar a ordenação (crescente/decrescente), ação **Marcar todos como vistos** (✓✓), acesso ao perfil e às definições e botão **+** para adicionar um filme. |
-| Detalhes do filme | `lib/screens/detail/movie_detail_screen.dart` | Mostra o poster (ou o ícone por omissão) e todos os dados do filme, com botões para editar e para apagar (com diálogo de confirmação). |
-| Adicionar / Editar filme | `lib/screens/form/add_edit_screen.dart` | Poster no topo, com pré-visualização, **Escolher poster** / **Trocar poster** (**Tirar foto** ou **Escolher da galeria**) e **Remover poster**. Formulário com título, realizador, género, duração, estado de visualização, avaliação (0 a 5 estrelas) e notas pessoais. Por baixo das notas, **Inserir citação nas notas** acrescenta a citação mostrada no ecrã principal e **Escolher outra** abre o ecrã de citações. Tem botões **Guardar Filme** e **Cancelar**. |
-| Citações | `lib/screens/quotes/quotes_screen.dart` | Lista do lote de 50 citações (guardado durante 24 horas), com "puxar para atualizar". Aberto pelo formulário, um toque acrescenta a citação às notas do filme; aberto pelo ecrã principal, mostra-a num diálogo com a opção **Copiar**. |
+Cada filme guarda o título, o realizador, o género, a duração, o estado
+(Quero ver, A ver ou Visto), uma avaliação de 0 a 5 estrelas e notas
+pessoais. A lista ordena-se pela avaliação e filtra-se por estado, e uma só
+ação marca todos os filmes como vistos. Cada filme pode ter um poster, tirado
+com a câmara ou escolhido da galeria, comprimido no próprio telemóvel e
+guardado no Firebase Storage.
 
-## Funcionalidades
+A API pública ZenQuotes mostra a citação do dia no ecrã principal e permite
+acrescentar citações às notas dos filmes, com cache local e funcionamento sem
+rede. Nas definições escolhe-se o tema claro, escuro ou o do sistema, a
+ordenação por omissão da lista e o bloqueio da app com impressão digital ou
+rosto.
 
-- **Autenticação**: email e password, ou conta Google.
-  - Ao abrir a app, um `StreamBuilder` sobre `authStateChanges` (em
-    `main.dart`) mostra o login ou o ecrã principal.
-  - Quando o utilizador entra ou sai, os ecrãs e diálogos que estavam abertos
-    são fechados, para que não fique nenhum ecrã da sessão anterior.
-  - O registo valida o email, a password (mínimo de 6 caracteres) e a
-    confirmação, e envia um email de verificação.
-  - A recuperação de password envia um email com um link para definir uma
-    nova password.
-  - Erros de autenticação em português claro: email ou password incorretos
-    (`invalid-credential`), email já registado (`email-already-in-use`), sem
-    rede, demasiadas tentativas e login com Google cancelado.
-- **Dados por utilizador**: cada conta só vê e altera os seus filmes. Ao
-  entrar, sair ou trocar de conta, o `DataProvider` cria um novo
-  `FirestoreService` para o novo `uid` e novos streams, por isso nunca
-  aparecem filmes da sessão anterior.
-- **CRUD completo no Firestore**: criar, ler, editar e apagar filmes.
-- **Lista em tempo real**: alterações no Firestore aparecem logo na lista.
-- **Consultas com `where`, `orderBy` e `limit`**: o filtro por estado usa
-  `where('status', isEqualTo: …)`, a lista é ordenada por `rating`
-  (crescente ou decrescente, a partir da barra superior) e são pedidos no
-  máximo 50 filmes (`moviesQueryLimit`). Quando a lista chega a esse limite,
-  aparece a indicação "A mostrar os primeiros 50 filmes".
-- **Batch write**: **Marcar todos como vistos** (com confirmação) muda para
-  "Visto" todos os filmes da conta num batch (em grupos de 500 operações, o
-  máximo do Firestore). Adicionar e apagar um filme também são batches: o
-  filme e o contador `movieCount` mudam juntos (`FieldValue.increment`).
-- **Transaction**: no login, `users/{uid}` é criado numa transaction que lê o
-  documento primeiro, para gravar `createdAt` e `movieCount: 0` só da
-  primeira vez (ver [Estrutura de dados](#estrutura-de-dados)).
-- **Contador de filmes**: mostrado no perfil, em tempo real.
-- **Validação do formulário**:
-  - o título e o realizador são obrigatórios e não podem conter só espaços;
-  - a duração é opcional mas, se for preenchida, tem de ser um número inteiro positivo.
-- **Confirmações**: diálogo antes de guardar uma edição e antes de apagar um filme.
-- **Mensagens de resultado**: aviso de sucesso ao criar, editar e apagar.
-- **Posters (Firebase Storage)**: foto da câmara ou imagem da galeria,
-  comprimida (1024 px, JPEG 80) e enviada com barra de progresso. Aparece no
-  cartão da lista e nos detalhes. Os ficheiros que deixam de ser usados são
-  apagados. Ver [Posters](#posters-firebase-storage).
-- **Funcionamento sem rede**: as escritas no Firestore têm um tempo limite
-  (8 segundos). Se o servidor não responder, a alteração fica guardada no
-  dispositivo e a app avisa que será sincronizada quando houver ligação.
-  Isto vale também para os batches (adicionar, apagar e marcar todos como
-  vistos); sem rede, a lista para marcar como vistos vem da cache local.
-- **Erros compreensíveis**: os erros do Firebase (por exemplo `permission-denied`
-  ou `unavailable`) são mostrados com mensagens em português, sem texto técnico.
-- **Citações (API ZenQuotes)**: citação do dia no ecrã principal (pedida
-  uma vez por dia), citação aleatória no botão ↻, lote de 50 citações no
-  ecrã de citações e inserção de citações nas notas dos filmes. Cache local,
-  limite de pedidos e funcionamento sem rede descritos em
-  [API externa](#api-externa-zenquotes).
-- **Bloqueio com biometria (funcionalidade nativa)**: opção nas definições
-  para pedir a impressão digital ou o rosto ao abrir a app e ao voltar a ela
-  depois de mais de 30 segundos. Ver
-  [Funcionalidade nativa](#funcionalidade-nativa-biometria).
-- **Definições e modo escuro (extra)**: tema do sistema, claro ou escuro,
-  e ordenação por omissão da lista, guardados no dispositivo. Ver
-  [Definições e modo escuro](#definições-e-modo-escuro).
+As alterações feitas sem ligação ficam guardadas no dispositivo e são
+sincronizadas quando a rede voltar. Os erros aparecem com mensagens claras em
+português, sem texto técnico, e a app inclui testes automáticos à lógica que
+não depende do telemóvel.
 
-## Estrutura de pastas
+Vídeo de demonstração: LINK_DO_VIDEO_AQUI
+
+### Galeria
+
+| | |
+|---|---|
+| ![Ecrã de entrada](docs/screenshots/01-login.png)<br>**Entrar:** email e password, Google e recuperação de password | ![Criar conta](docs/screenshots/02-registo.png)<br>**Criar conta:** registo com email de verificação |
+| ![Lista de filmes](docs/screenshots/03-lista-filmes.png)<br>**Biblioteca:** citação do dia e filmes ordenados pela avaliação | ![Filtro por estado](docs/screenshots/04-filtro-estado.png)<br>**Filtro:** só os filmes num estado |
+| ![Adicionar filme com poster](docs/screenshots/05-adicionar-com-poster.png)<br>**Adicionar filme:** poster da câmara ou da galeria | ![Detalhes do filme](docs/screenshots/06-detalhes.png)<br>**Detalhes:** poster e dados do filme |
+| ![Citações](docs/screenshots/07-citacoes.png)<br>**Citações:** lote da ZenQuotes, para ver ou inserir nas notas | ![Perfil](docs/screenshots/08-perfil.png)<br>**Perfil:** dados da conta e terminar sessão |
+| ![Definições em modo escuro](docs/screenshots/09-definicoes-modo-escuro.png)<br>**Definições:** tema, ordenação e biometria (modo escuro) | ![Bloqueio biométrico](docs/screenshots/10-bloqueio-biometrico.png)<br>**Bloqueio:** impressão digital ou rosto para entrar |
+
+## 2. Funcionalidades
+
+### Requisitos do enunciado
+
+**Autenticação (Firebase Authentication)**
+
+- Login com **email e password** e com **conta Google** (`google_sign_in` 7).
+- Registo com confirmação da password (mínimo de 6 caracteres) e **email de
+  verificação**, que não impede a entrada na app. O perfil mostra se o email
+  já foi verificado.
+- **Recuperação de password** ("Esqueceste-te da password?"). A mensagem não
+  revela se o email tem conta.
+- **Terminar sessão** no perfil (e no ecrã de bloqueio).
+- Um `StreamBuilder` sobre `authStateChanges` (`AuthGate`, em `main.dart`)
+  mostra o login ou o ecrã principal. Ao mudar de utilizador, fecha os ecrãs
+  da sessão anterior.
+
+**Cloud Firestore em tempo real**
+
+- Filmes por utilizador em `users/{uid}/movies`, lidos com `snapshots()`: a
+  lista atualiza-se sozinha, também se o filme mudar noutro dispositivo.
+- Criar, editar (com confirmação) e apagar (com confirmação) filmes.
+- **Ordenação** pela avaliação (botão ★ para alternar) e **filtro por
+  estado** (Todos, Quero ver, A ver, Visto), feitos na consulta do Firestore
+  (`orderBy`, `where`) e limitados a 50 filmes.
+- **Batch write**: "Marcar todos como vistos" (em grupos de 500 operações) e
+  o contador `movieCount`, atualizado no mesmo batch que adiciona ou apaga.
+- **Transaction**: criação de `users/{uid}` no primeiro login.
+- **Sem rede**: as escritas têm um tempo limite de 8 segundos. Se o servidor
+  não responder, a alteração fica pendente no dispositivo e a app avisa que
+  será sincronizada.
+
+**Firebase Storage**
+
+- Poster de cada filme em `users/{uid}/posters/{movieId}_{n}.jpg`, com barra
+  de progresso do upload.
+- Comprimido antes de enviar: no máximo 1024 px no lado maior, JPEG com
+  qualidade 80.
+- Sem ficheiros órfãos: o poster é apagado com o filme, o antigo só é
+  apagado depois de o novo estar gravado, e um upload cujo filme não chegou a
+  ser gravado também é apagado.
+
+**Funcionalidades nativas**
+
+- **Câmara e galeria** (`image_picker`): "Tirar foto" e "Escolher da
+  galeria", com mensagens para permissão recusada, câmara indisponível,
+  cancelamento e imagem inválida.
+- **Biometria** (`local_auth`): impressão digital ou rosto, usando o
+  `BiometricPrompt` do Android (ver Extras).
+
+**API externa (ZenQuotes)**
+
+- Citação do dia no ecrã principal, citação aleatória (↻), lote de 50
+  citações num ecrã próprio e inserção de citações nas notas dos filmes.
+  Detalhes na [secção 6](#6-documentação-da-api-zenquotes).
+
+**Gestão de estado com Provider**
+
+- Quatro providers: `AuthProvider`, `DataProvider`, `QuoteProvider` e
+  `SettingsProvider` (ver [secção 3](#3-arquitetura)).
+
+**Arquitetura**
+
+- Camadas separadas: ecrãs e widgets (UI), providers (estado), services
+  (Firebase, API e plugins) e modelos.
+
+### Extras
+
+- **Modo escuro**: tema Sistema, Claro ou Escuro, gerado com
+  `ColorScheme.fromSeed` (Material 3). O tema guardado é lido antes do
+  primeiro frame, por isso a app não abre com o tema errado. As cores de texto
+  e fundo vêm do tema, com contraste de pelo menos 4,5:1 verificado nos testes.
+- **Bloqueio com biometria**: opção nas definições. Para a ligar é preciso
+  confirmar a biometria uma vez. Com ela ligada, a app pede a biometria ao
+  abrir e ao voltar depois de mais de 30 segundos em segundo plano. Terminar
+  sessão desliga a opção neste dispositivo.
+- **Cache local**:
+  - citações em `shared_preferences` (citação do dia até o dia mudar, lote
+    durante 24 horas), com reserva sem rede;
+  - definições do dispositivo (tema, ordenação por omissão e biometria) em
+    `shared_preferences`;
+  - cache do próprio Firestore, que guarda as escritas feitas sem rede.
+- **Ordenação por omissão** configurável nas definições.
+
+## 3. Arquitetura
+
+### Estrutura de pastas (`lib/`)
 
 ```
 lib/
-├── main.dart                         # Inicializa o Firebase, lê as definições, regista os Providers e aplica o tema
-├── firebase_options.dart             # Configuração gerada pelo FlutterFire CLI (só Android)
-├── models/
-│   ├── movie.dart                    # Modelo Movie + conversão de/para Firestore
-│   └── quote.dart                    # Modelo Quote (texto e autor) + leitura do JSON da ZenQuotes
-├── providers/
-│   ├── auth_provider.dart            # Sessão: utilizador atual, login, registo e erros
-│   ├── data_provider.dart            # Filmes do utilizador atual: streams, filtro, ordenação e escritas
-│   ├── quote_provider.dart           # Citação do dia, citação aleatória e lote (com cache e reserva)
-│   └── settings_provider.dart        # Definições do dispositivo (tema, ordenação por omissão, biometria), em shared_preferences
-├── screens/
-│   ├── auth/
-│   │   ├── lock_screen.dart          # Ecrã de bloqueio (biometria, tentar de novo, terminar sessão)
-│   │   ├── login_screen.dart         # Login (email/password e Google) e recuperação de password
-│   │   └── register_screen.dart      # Registo com email de verificação
-│   ├── home/
-│   │   └── home_screen.dart          # Ecrã principal (lista de filmes)
-│   ├── detail/
-│   │   └── movie_detail_screen.dart  # Detalhes de um filme
-│   ├── form/
-│   │   └── add_edit_screen.dart      # Formulário para adicionar/editar
-│   ├── profile/
-│   │   └── profile_screen.dart       # Dados da conta e "Terminar sessão"
-│   ├── quotes/
-│   │   └── quotes_screen.dart        # Lote de citações (ver, copiar ou inserir nas notas)
-│   └── settings/
-│       └── settings_screen.dart      # Tema, ordenação por omissão e bloqueio com biometria
-├── services/
-│   ├── app_lock.dart                 # Quando bloquear (arranque e regresso do segundo plano), com relógio injetável
-│   ├── auth_service.dart             # Firebase Auth e Google Sign-In
-│   ├── biometric_service.dart        # local_auth: disponibilidade e pedido de biometria
-│   ├── firestore_service.dart        # users/{uid} e users/{uid}/movies: consultas, batches, transaction e ID do filme novo
-│   ├── api_service.dart              # Pedidos à ZenQuotes (random, today, quotes) e QuoteApiException
-│   ├── poster_picker_service.dart    # image_picker (câmara/galeria), compressão com o package image e erros
-│   ├── quote_cache.dart              # Cache das citações (shared_preferences) e regras de validade
-│   ├── rate_limiter.dart             # Limite de 5 pedidos por 30 segundos no cliente
-│   └── storage_service.dart          # Firebase Storage: upload com progresso, apagar, caminho dos posters e PosterCleanup
-├── utils/
-│   ├── app_theme.dart                # Temas claro e escuro (ColorScheme.fromSeed) e cores de sucesso/aviso (StatusColors)
-│   ├── constants.dart                # Géneros, estados, tempos limite (incl. bloqueio), password e limites do Firestore e da ZenQuotes
-│   ├── error_messages.dart           # Converte erros do Firebase, do login, da API de citações e da biometria em mensagens legíveis
-│   └── validators.dart               # Validações dos formulários (filmes, email e password)
+├── main.dart              # Firebase, definições, Providers, tema e AuthGate (login, ecrã principal e bloqueio)
+├── firebase_options.dart  # Configuração do Firebase gerada pelo FlutterFire CLI (só Android)
+├── models/                # Classes de dados
+│   ├── movie.dart         #   Movie: conversão de/para Firestore (com poster opcional)
+│   └── quote.dart         #   Quote: leitura do JSON da ZenQuotes
+├── providers/             # Estado da app (ChangeNotifier)
+│   ├── auth_provider.dart
+│   ├── data_provider.dart
+│   ├── quote_provider.dart
+│   └── settings_provider.dart
+├── screens/               # Ecrãs completos, um por pasta
+│   ├── auth/              #   login, registo e ecrã de bloqueio
+│   ├── detail/            #   detalhes do filme
+│   ├── form/              #   adicionar e editar filme (com poster)
+│   ├── home/              #   biblioteca (ecrã principal)
+│   ├── profile/           #   dados da conta
+│   ├── quotes/            #   lote de citações
+│   └── settings/          #   tema, ordenação e biometria
+├── services/              # Acesso a Firebase, API e plugins, sem interface
+│   ├── api_service.dart             # Pedidos à ZenQuotes
+│   ├── app_lock.dart                # Quando bloquear a app (sem depender do hardware)
+│   ├── auth_service.dart            # Firebase Auth e Google Sign-In
+│   ├── biometric_service.dart       # local_auth
+│   ├── firestore_service.dart       # users/{uid} e users/{uid}/movies
+│   ├── poster_picker_service.dart   # image_picker e compressão (package image)
+│   ├── quote_cache.dart             # Cache das citações
+│   ├── rate_limiter.dart            # Limite de 5 pedidos por 30 s
+│   └── storage_service.dart         # Posters no Storage e o que apagar
+├── utils/                 # Constantes, tema, mensagens de erro e validações
+│   ├── app_theme.dart
+│   ├── constants.dart
+│   ├── error_messages.dart
+│   └── validators.dart
 └── widgets/
-    ├── common/
-    │   ├── quote_banner.dart         # Faixa com a citação e os botões "Nova citação" e "Ver citações"
-    │   └── status_snack_bar.dart     # SnackBars de sucesso, aviso e erro com as cores do tema
-    └── specific/
-        ├── movie_card.dart           # Cartão de um filme na lista (com o poster)
-        └── movie_poster.dart         # Poster 2:3: imagem, a carregar, erro ou ícone por omissão
-test/
-├── auth_error_messages_test.dart     # Mensagens dos erros de autenticação
-├── biometric_lock_test.dart          # Quando bloquear e BiometricService (sem hardware)
-├── data_layer_test.dart              # Divisão em batches, erros do Firestore e DataProvider sem sessão
-├── poster_test.dart                  # Caminho do poster, o que apagar, Movie com e sem poster, compressão e erros
-├── quote_api_test.dart               # Respostas da ZenQuotes, limite de pedidos, cache e QuoteProvider
-├── fixtures/
-│   └── zenquotes_quotes.json         # Resposta real de /api/quotes (50 citações)
-├── settings_provider_test.dart       # SettingsProvider, ordenação no DataProvider, contraste dos temas e ecrã de definições
-├── validators_test.dart              # Validações dos formulários
-└── widget_test.dart                  # Testes unitários a Movie.fromFirestore e toFirestore
-firebase_rules/
-├── firestore.rules                   # Regras do Cloud Firestore
-└── storage.rules                     # Regras do Firebase Storage
-firestore.indexes.json                # Índices compostos do Firestore
+    ├── common/            # Widgets sem ligação aos filmes (faixa da citação, SnackBars)
+    └── specific/          # Widgets dos filmes (cartão da lista, poster)
 ```
 
-A gestão de estado usa o package **provider** (`AuthProvider`, `DataProvider`,
-`QuoteProvider` e `SettingsProvider`).
+- **`models/`**: só dados e conversões. `Movie.fromFirestore` aceita
+  documentos antigos sem poster.
+- **`providers/`**: guardam o estado, chamam os services e avisam a interface
+  com `notifyListeners`.
+- **`screens/`**: um ecrã por pasta. Leem o estado com `context.watch` e
+  pedem ações aos providers com `context.read`.
+- **`services/`**: falam com o Firebase, a ZenQuotes e os plugins nativos, e
+  lançam as exceções originais.
+- **`utils/`**: valores fixos (tempos limite, limites, géneros e estados),
+  temas claro e escuro, conversão de erros em mensagens em português e
+  validações dos formulários.
+- **`widgets/`**: peças reutilizadas por vários ecrãs.
 
-O `firebase_auth` também exporta uma classe `AuthProvider`. Por isso, os
-ficheiros que importam o `firebase_auth` junto com o nosso provider importam
-só o que precisam (`show User`), para não haver conflito de nomes.
+### Providers e services partilhados
 
-Em `widgets/`, a pasta `common/` tem widgets que não dependem dos filmes e
-podem ser usados em qualquer ecrã. A pasta `specific/` tem widgets ligados
-ao domínio dos filmes.
+Registados num `MultiProvider` em `main.dart`:
 
-## Estrutura de dados
+| Classe | Tipo | O que faz | Usa |
+|--------|------|-----------|-----|
+| `AuthProvider` | `ChangeNotifier` | Utilizador atual, login, registo, recuperação de password, terminar sessão, estado de carregamento e mensagens de erro | `AuthService` |
+| `DataProvider` | `ChangeNotifier` | Filmes do utilizador atual: streams da lista e do contador, filtro, ordenação, guardar e apagar (com poster), progresso do upload | `FirestoreService`, `StorageService` |
+| `QuoteProvider` | `ChangeNotifier` | Citação do dia, citação aleatória e lote, com cache e reserva sem rede | `ApiService`, `QuoteCache` |
+| `SettingsProvider` | `ChangeNotifier` | Tema, ordenação por omissão e bloqueio com biometria, guardados no dispositivo | `shared_preferences` |
+| `BiometricService` | `Provider` (uma instância) | Disponibilidade da biometria e pedido de autenticação; `isAuthenticating` diz ao `AuthGate` que a app saiu para o diálogo do sistema | `local_auth` |
+| `PosterPickerService` | `Provider` (uma instância) | Câmara, galeria e compressão; `isPicking` evita que o regresso da câmara dispare o bloqueio | `image_picker`, `image` |
+
+O `DataProvider` ouve o `authStateChanges` do Firebase Auth: quando o
+utilizador muda, cria um `FirestoreService` e um `StorageService` novos para
+esse `uid`, e nunca mostra filmes da sessão anterior. Também ouve o
+`SettingsProvider`, para aplicar a ordenação por omissão.
+
+### Fluxo de dados
+
+```mermaid
+flowchart LR
+    UI["Ecrãs e widgets"] -- "context.read: ações" --> P["Providers"]
+    P -- "notifyListeners / Streams" --> UI
+    P --> S["Services"]
+    S --> AUTH["Firebase Auth"]
+    S --> FS["Cloud Firestore"]
+    S --> ST["Firebase Storage"]
+    S --> ZQ["API ZenQuotes"]
+    S --> SP["shared_preferences"]
+    S --> NAT["local_auth / image_picker"]
+    FS -- "snapshots em tempo real" --> S
+```
+
+Exemplo, adicionar um filme com poster:
+
+1. O formulário (`AddEditScreen`) valida os campos e chama
+   `DataProvider.saveMovie`.
+2. O `DataProvider` pede um ID novo ao `FirestoreService`, envia o poster com
+   o `StorageService` (o progresso aparece numa barra) e grava o filme com o
+   `FirestoreService`.
+3. O Firestore emite a lista nova pelo `snapshots()`. O `StreamBuilder` do
+   ecrã principal mostra o filme, sem nenhuma chamada extra.
+
+### Modelo de dados do Firestore
 
 ```
-users/{uid}                    # um documento por conta
-└── movies/{movieId}           # os filmes dessa conta
+users/{uid}                      documento do utilizador
+└── movies/{movieId}             filmes desse utilizador
 ```
 
-A antiga coleção `movies` (na raiz, partilhada por todos) deixou de ser usada
-e não foi migrada. As regras bloqueiam o acesso a ela.
-
-### `users/{uid}`
+**`users/{uid}`**
 
 | Campo | Tipo | Descrição |
 |-------|------|-----------|
 | `email` | string | Email da conta (atualizado em cada login) |
-| `provider` | string | Fornecedor de login: `google.com` ou `password` (atualizado em cada login) |
-| `createdAt` | timestamp | Data de criação do documento (gravada só da primeira vez) |
-| `movieCount` | number | Número de filmes da conta |
+| `provider` | string | `google.com` ou `password` (atualizado em cada login) |
+| `createdAt` | timestamp | Gravado só da primeira vez |
+| `movieCount` | number | Número de filmes, com `FieldValue.increment` |
 
-O documento é criado no primeiro login numa **transaction**
-(`FirestoreService.ensureUserDocument`): lê o documento e usa `set` com
-`merge`, gravando `createdAt` e `movieCount: 0` só se ainda não existirem.
-Assim, os logins seguintes não apagam nada nem repõem o contador. Sem rede, a
-transaction falha sem afetar a app e volta a ser tentada no login seguinte.
+Criado no primeiro login numa **transaction**
+(`FirestoreService.ensureUserDocument`), que lê o documento antes de
+escrever: `createdAt` e `movieCount: 0` só são gravados se ainda não
+existirem.
 
-O `movieCount` é atualizado no mesmo **batch** que adiciona ou apaga o
-filme, com `FieldValue.increment(1)` / `FieldValue.increment(-1)`. Escolheu-se
-um batch em vez de uma transaction porque é igualmente atómico e, ao
-contrário das transactions, funciona sem rede (fica pendente e sincroniza
-depois).
-
-### `users/{uid}/movies/{movieId}`
-
-Cada filme tem os seguintes campos:
+**`users/{uid}/movies/{movieId}`**
 
 | Campo | Tipo | Descrição |
 |-------|------|-----------|
-| `title` | string | Título do filme |
-| `director` | string | Realizador |
-| `genre` | string | Género (Ação, Comédia, Drama, …) |
+| `title` | string | Título (obrigatório) |
+| `director` | string | Realizador (obrigatório) |
+| `genre` | string | Género (Ação, Animação, Comédia, …) |
 | `duration` | number | Duração em minutos (`0` se não for indicada) |
 | `status` | string | `Quero ver`, `A ver` ou `Visto` |
 | `rating` | number | Avaliação de 0.0 a 5.0 |
 | `notes` | string | Notas pessoais |
-| `posterUrl` | string (opcional) | Link de download do poster no Storage |
-| `posterPath` | string (opcional) | Caminho do poster no Storage (`users/{uid}/posters/{movieId}_{n}.jpg`), usado para o apagar |
+| `posterUrl` | string (opcional) | Link de download do poster |
+| `posterPath` | string (opcional) | Caminho do poster no Storage, usado para o apagar |
 
-O ID do filme é o ID do documento no Firestore. É gerado na app antes de
-gravar (`FirestoreService.newMovieId`), para o poster poder ser enviado com
-esse ID no nome antes de o filme existir.
+O ID do filme é gerado na app antes de gravar (`FirestoreService.newMovieId`),
+para o poster poder ser enviado com esse ID no nome. Os filmes sem poster
+não têm os campos `posterUrl` e `posterPath`.
 
-Os filmes sem poster (incluindo os antigos, de antes desta versão) não têm
-os campos `posterUrl` e `posterPath`: `Movie.fromFirestore` lê-os como
-`null` e `toFirestore` não os escreve. Ao remover o poster numa edição, os
-dois campos são apagados (`FieldValue.delete`).
+**Storage:** `users/{uid}/posters/{movieId}_{n}.jpg`, em que `n` é o instante
+do upload em milissegundos.
 
-### Consultas e índices
+## 4. Instalação e configuração
 
-| Consulta | Onde | Índice |
-|----------|------|--------|
-| `orderBy('rating').limit(50)` | Lista com o filtro **Todos** | Automático (um só campo) |
-| `where('status', isEqualTo: …).orderBy('rating').limit(50)` | Lista com um estado selecionado | **Composto**: `status` + `rating` |
-| `where('status', isNotEqualTo: 'Visto')` | Marcar todos como vistos | Automático (um só campo) |
+### Pré-requisitos
 
-O filtro por estado junta `where` num campo com `orderBy` noutro, por isso o
-Firestore exige um **índice composto** na coleção `movies`, um por cada
-sentido da ordenação:
+- **Flutter 3.47.2** (canal stable), com **Dart 3.13.2**. O `pubspec.yaml`
+  pede `sdk: ^3.13.2`.
+- Android SDK e um emulador ou dispositivo Android. O `minSdk` é o valor por
+  omissão do Flutter (24), que é também o que o `image_picker_android` e o
+  `firebase_storage` pedem.
+- JDK 17 (o `android/app/build.gradle.kts` compila para Java 17).
+- Uma conta Google para criar o projeto Firebase.
 
-- `status` ascendente + `rating` descendente;
-- `status` ascendente + `rating` ascendente.
+A app só está configurada para **Android**. Noutras plataformas,
+`DefaultFirebaseOptions` lança um `UnsupportedError` no arranque.
 
-Estão definidos em `firestore.indexes.json`. Sem o índice, a lista filtrada
-mostra "a base de dados ainda não está preparada para esta consulta" (erro
-`failed-precondition`).
-
-## Regras de segurança
-
-As regras estão em `firebase_rules/` e o `firebase.json` aponta para elas
-(e para `firestore.indexes.json`), mas não são publicadas automaticamente.
-
-**Firestore** (`firebase_rules/firestore.rules`):
-
-- só o dono (`request.auth.uid == uid`) lê e escreve `users/{uid}` e
-  `users/{uid}/movies/{movieId}`;
-- ao criar ou editar um filme, `title` tem de ser texto não vazio (sem
-  contar espaços) e `rating` um número entre 0 e 5;
-- `posterUrl` e `posterPath` são opcionais, mas, se existirem, têm de ser
-  texto (função `isOptionalString`);
-- tudo o resto é negado, incluindo a antiga coleção `movies` e qualquer
-  pedido sem sessão iniciada.
-
-Não se usa o wildcard recursivo `users/{uid}/{document=**}`: no Firestore as
-regras somam-se, e esse wildcard deixaria gravar filmes sem passar pela
-validação.
-
-**Storage** (`firebase_rules/storage.rules`), para as imagens:
-
-- só o dono lê, cria, altera e apaga ficheiros em `users/{uid}/**` (os
-  posters ficam em `users/{uid}/posters/`);
-- só são aceites imagens (`contentType` `image/*`) com no máximo 5 MB. A app
-  envia os posters como `image/jpeg`, já comprimidos (normalmente bem abaixo
-  de 1 MB).
-
-## Configuração do Firebase
-
-O projeto já inclui a configuração do Firebase para o projeto
-**`movie-library-p2`**, gerada com o FlutterFire CLI **apenas para Android**:
-
-- `lib/firebase_options.dart`: opções da app Android;
-- `android/app/google-services.json`: configuração nativa do Android;
-- `firebase.json`: registo da configuração usada pelo FlutterFire CLI, e
-  caminhos das regras e dos índices para a Firebase CLI.
-
-As outras plataformas (iOS, macOS, Web, Windows e Linux) não estão
-configuradas. Se a app for aberta numa delas, `DefaultFirebaseOptions`
-lança um `UnsupportedError` no arranque. Por isso, a app tem de ser
-corrida num emulador ou dispositivo Android.
-
-### Autenticação
-
-Na consola do Firebase estão ativos os fornecedores **Email/Password** e
-**Google**. Para o login com Google no Android:
-
-- a impressão digital **SHA-1** do certificado de assinatura tem de estar
-  registada na app Android do Firebase. Para obter a SHA-1 de debug, corre
-  `cd android && ./gradlew signingReport`;
-- o `google-services.json` tem de ser descarregado de novo depois de registar
-  a SHA-1, para incluir os clientes OAuth. O `google_sign_in` lê daí o client
-  ID web (`default_web_client_id`), por isso não é preciso indicá-lo no código.
-
-Para usar outro projeto Firebase:
-
-1. Criar um projeto na [consola do Firebase](https://console.firebase.google.com/)
-   e ativar o **Cloud Firestore** e o **Storage**.
-2. Instalar as ferramentas e voltar a gerar a configuração:
-   ```bash
-   dart pub global activate flutterfire_cli
-   flutterfire configure
-   ```
-3. Ativar os fornecedores Email/Password e Google em **Authentication**,
-   registar a SHA-1 e descarregar de novo o `google-services.json`.
-4. Publicar as regras e os índices, colando o conteúdo de
-   `firebase_rules/firestore.rules` e `firebase_rules/storage.rules` na
-   consola (**Firestore Database → Regras** e **Storage → Regras**) e criando
-   os dois índices compostos em **Firestore Database → Índices**, ou com a
-   Firebase CLI:
-   ```bash
-   firebase deploy --only firestore:rules,firestore:indexes,storage
-   ```
-
-## Como correr
-
-Requisitos: Flutter com Dart SDK `^3.13.2` e um emulador ou dispositivo Android.
+### 1. Clonar e instalar as dependências
 
 ```bash
-flutter pub get      # instalar dependências
-flutter run          # correr a app
-flutter test         # correr os testes
+git clone https://github.com/deyvesilva/project2-movies-deyve-silva-rodrigo-beleza.git
+cd project2-movies-deyve-silva-rodrigo-beleza
+flutter pub get
+```
+
+### 2. Criar o projeto Firebase
+
+1. Na [consola do Firebase](https://console.firebase.google.com/), criar um
+   projeto.
+2. Ativar o **Cloud Firestore**.
+3. Ativar o **Storage**. É preciso o plano Blaze (ver
+   [secção 5](#5-configuração-do-firebase-e-regras-de-segurança)).
+4. Em **Authentication → Sign-in method**, ativar **Email/Password** e
+   **Google**.
+
+### 3. Gerar a configuração com o FlutterFire CLI
+
+```bash
+dart pub global activate flutterfire_cli
+flutterfire configure
+```
+
+Escolher o projeto criado e a plataforma **Android**. O comando gera
+`lib/firebase_options.dart` e `android/app/google-services.json`, e atualiza
+o `firebase.json`.
+
+**Sobre estes ficheiros:** não estão no `.gitignore`. O
+`lib/firebase_options.dart`, o `android/app/google-services.json` e o
+`firebase.json` estão no repositório, configurados para o projeto
+`movie-library-p2`. Contêm só **identificadores públicos de cliente** (ID do
+projeto, ID da app, chave de API do Android e nome do bucket), que vão dentro
+de qualquer APK e não dão acesso aos dados. A proteção dos dados está nas
+regras de segurança e na autenticação. Quem usar outro projeto Firebase gera
+os seus com `flutterfire configure`, que os substitui.
+
+### 4. Registar o SHA-1 (login com Google)
+
+O login com Google no Android exige que a impressão digital **SHA-1** do
+certificado de assinatura esteja registada na app Android do Firebase.
+
+```bash
+cd android
+./gradlew signingReport      # no Windows: gradlew.bat signingReport
+```
+
+Copiar o `SHA1` da variante `debug` para **Definições do projeto → As tuas
+apps → app Android → Adicionar impressão digital** e voltar a descarregar o
+`google-services.json` (ou correr `flutterfire configure` outra vez), para
+incluir o cliente OAuth. O `google_sign_in` lê daí o client ID, por isso não
+é preciso escrevê-lo no código.
+
+O `gradlew` não está no repositório (o `android/.gitignore` exclui-o). Se não
+existir, corre-se `flutter build apk --debug` uma vez para o Flutter o criar.
+
+### 5. Publicar as regras e os índices
+
+Ver a [secção 5](#5-configuração-do-firebase-e-regras-de-segurança): colar
+as regras na consola ou usar a Firebase CLI:
+
+```bash
+firebase deploy --only firestore:rules,firestore:indexes,storage
+```
+
+### 6. Executar
+
+```bash
+flutter run          # correr a app no emulador ou dispositivo
+flutter test         # correr os testes automáticos
 flutter analyze      # análise estática
 ```
 
-## API externa: ZenQuotes
+**Testar a biometria no emulador:** usar uma imagem com Google APIs ou Google
+Play (API 28 ou superior). Registar uma impressão digital em **Definições →
+Segurança** do emulador (pede primeiro um PIN) e simular o toque em
+**Extended controls → Fingerprint → Touch the sensor**, ou com
+`adb -e emu finger touch 1`. Depois, na app: **Definições (⚙) → Bloquear a
+app com biometria**.
 
-- **Site:** [https://zenquotes.io](https://zenquotes.io)
-- **Chave:** não é precisa (plano gratuito), por isso não há segredos no código.
+## 5. Configuração do Firebase e regras de segurança
+
+As regras estão em `firebase_rules/` e o `firebase.json` aponta para elas e
+para `firestore.indexes.json`. Não são publicadas automaticamente pela app.
+
+### Firestore (`firebase_rules/firestore.rules`)
+
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    function isOptionalString(data, field) {
+      return !(field in data) || data[field] is string;
+    }
+
+    function isValidMovie(movie) {
+      return movie.title is string
+        && movie.title.trim().size() > 0
+        && movie.rating is number
+        && movie.rating >= 0
+        && movie.rating <= 5
+        && isOptionalString(movie, 'posterUrl')
+        && isOptionalString(movie, 'posterPath');
+    }
+
+    match /users/{userId} {
+      allow read, write: if isOwner(userId);
+
+      match /movies/{movieId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && isValidMovie(request.resource.data);
+      }
+    }
+  }
+}
+```
+
+(Excerto sem os comentários do ficheiro.)
+
+- `rules_version = '2'`: versão atual da linguagem de regras.
+- `isOwner(userId)`: há sessão iniciada (`request.auth != null`) e o `uid`
+  de quem pede é o mesmo do caminho.
+- `isOptionalString`: um campo que não existe é aceite; se existir, tem de ser
+  texto. Os filmes antigos, sem poster, continuam válidos.
+- `isValidMovie`: `title` tem de ser texto e não pode ficar vazio depois de
+  tirar os espaços (`trim().size() > 0`). `rating` tem de ser um número entre
+  0 e 5. `posterUrl` e `posterPath` são opcionais, mas em texto.
+- `match /users/{userId}`: só o dono lê e escreve o seu documento
+  (`email`, `provider`, `createdAt`, `movieCount`).
+- `match /movies/{movieId}`: só o dono lê e apaga. Criar e editar também
+  exigem `isValidMovie` sobre `request.resource.data`, o documento como fica
+  depois da escrita. Numa atualização parcial (por exemplo, "Marcar todos
+  como vistos", que só muda `status`), a validação é feita ao documento
+  completo.
+- Tudo o que não está aqui é negado: qualquer outra coleção (incluindo a
+  antiga coleção `movies` do Projeto 1) e qualquer pedido sem sessão.
+
+**Porque não há wildcard recursivo.** Não se usa
+`match /users/{userId}/{document=**}`. No Firestore, quando várias regras se
+aplicam ao mesmo documento, basta uma permitir. Um wildcard recursivo com
+`allow write: if isOwner(userId)` deixaria gravar filmes sem passar pelo
+`isValidMovie`. Por isso cada coleção tem a sua regra.
+
+### Storage (`firebase_rules/storage.rules`)
+
+```
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    match /users/{userId}/{allPaths=**} {
+      allow read, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+  }
+}
+```
+
+(Excerto sem os comentários do ficheiro.)
+
+- `match /b/{bucket}/o`: todos os ficheiros do bucket.
+- `match /users/{userId}/{allPaths=**}`: tudo dentro da pasta do utilizador,
+  incluindo `users/{uid}/posters/`. Aqui o wildcard recursivo não traz o
+  problema do Firestore, porque é a única regra do Storage.
+- `allow read, delete: if isOwner(userId)`: só o dono vê e apaga os seus
+  ficheiros. Apagar não tem limites de tipo nem de tamanho (não há ficheiro
+  novo para verificar).
+- `request.resource.size <= 5 * 1024 * 1024`: no máximo **5 MB** por ficheiro.
+- `request.resource.contentType.matches('image/.*')`: só **imagens**. A app
+  envia os posters como `image/jpeg`, já comprimidos (normalmente bem abaixo
+  de 1 MB).
+
+### Índices compostos do Firestore
+
+O filtro por estado junta `where('status', isEqualTo: …)` com
+`orderBy('rating')`. Um `where` num campo com `orderBy` noutro exige um
+**índice composto**, um por cada sentido da ordenação. Estão em
+`firestore.indexes.json`:
+
+| Coleção | Campos | Usado em |
+|---------|--------|----------|
+| `movies` | `status` ascendente + `rating` **descendente** | Filtro por estado, melhor avaliação primeiro |
+| `movies` | `status` ascendente + `rating` **ascendente** | Filtro por estado, pior avaliação primeiro |
+
+As outras consultas (lista com o filtro **Todos** e "Marcar todos como
+vistos") usam um só campo e o índice automático.
+
+Como criar:
+
+- **Firebase CLI:** `firebase deploy --only firestore:indexes`;
+- **Consola:** **Firestore Database → Índices → Criar índice**, coleção
+  `movies`, âmbito "Coleção", com os campos da tabela;
+- ou abrir o link que o Firestore escreve no log quando a consulta falha.
+
+Sem o índice, a lista filtrada mostra uma mensagem a dizer que a base de
+dados ainda não está preparada para esta consulta (erro
+`failed-precondition`).
+
+### Storage: plano Blaze e região
+
+- Desde setembro de 2024, criar um bucket do Cloud Storage for Firebase exige
+  o plano **Blaze** (pagamento conforme o uso). Desde 3 de fevereiro de 2026,
+  o mesmo vale para os buckets antigos. No plano Spark os pedidos ao Storage
+  são recusados (erros 402 ou 403).
+- O Blaze mantém uma utilização sem custo. Nos buckets
+  `PROJECT_ID.firebasestorage.app` (o formato deste projeto:
+  `movie-library-p2.firebasestorage.app`), essa utilização é de 5 GB
+  guardados, 100 GB descarregados por mês, 5 mil operações de upload e 50 mil
+  de download por mês.
+- Esse nível sem custo **só existe nas regiões US-CENTRAL1, US-EAST1 e
+  US-WEST1**. Por isso, ao criar o bucket deve escolher-se US-CENTRAL1 (ou uma
+  das outras duas). A região **não pode ser mudada** depois de criar o bucket.
+- Recomenda-se definir um alerta de orçamento na consola do Google Cloud.
+  Com os posters comprimidos (normalmente bem abaixo de 1 MB), o uso de um
+  projeto académico fica muito abaixo destes limites.
+
+Valores da [página de preços do Firebase](https://firebase.google.com/pricing)
+e das [perguntas frequentes sobre o Storage](https://firebase.google.com/docs/storage/faqs-storage-changes-announced-sept-2024),
+consultadas em dezembro de 2026.
+
+## 6. Documentação da API (ZenQuotes)
+
+- **Site:** [https://zenquotes.io](https://zenquotes.io). Plano gratuito,
+  sem chave, por isso não há segredos no código.
+- **URL base:** `https://zenquotes.io/api`.
 - **Código:** `lib/services/api_service.dart` (pedidos e erros),
   `lib/services/rate_limiter.dart` (limite de pedidos),
   `lib/services/quote_cache.dart` (cache) e
   `lib/providers/quote_provider.dart` (o que se mostra e quando se pede).
 
-**Porque foi escolhida:** é gratuita e sem registo, devolve um JSON simples
-(fácil de tratar com o package `http`), e as citações encaixam nas notas
-pessoais dos filmes sem mexer nos dados do Firestore.
+### Endpoints e onde são usados
 
-**Atribuição:** o plano gratuito obriga a identificar a fonte. A app mostra
-"Citações: zenquotes.io" na faixa do ecrã principal e no ecrã de citações.
+Os três devolvem uma **lista JSON** de objetos com `q` (texto) e `a` (autor).
+A app só usa `q` e `a`. Os outros campos (`h` = HTML, `i` = imagem do autor,
+`c` = número de caracteres, `date`) são ignorados.
 
-### Endpoints
+| Endpoint | Método no `ApiService` | Devolve | Onde é usado na app |
+|----------|------------------------|---------|---------------------|
+| `GET /api/today` | `fetchTodayQuote()` | A citação do dia | Faixa do ecrã principal, ao abrir a app (`QuoteProvider.init`) |
+| `GET /api/random` | `fetchRandomQuote()` | Uma citação aleatória | Botão **Nova citação** (↻) na faixa |
+| `GET /api/quotes` | `fetchQuotes()` | Um lote de 50 citações | Ecrã **Citações** (ver, copiar, "puxar para atualizar"), **Escolher outra** no formulário e reserva sem rede |
 
-Os três devolvem uma **lista JSON** de objetos com `q` (texto da citação) e
-`a` (autor). A app só usa `q` e `a`; os outros campos (`h` = HTML, `i` =
-imagem do autor, `c` = número de caracteres, `date`) são ignorados.
+No formulário do filme, **Inserir citação nas notas** usa a citação que está
+na faixa, sem novo pedido.
 
-| Método | Endpoint | Devolve | Onde é usado |
-|--------|----------|---------|--------------|
-| `fetchTodayQuote()` | `GET /api/today` | A citação do dia (a mesma durante todo o dia) | Faixa do ecrã principal, ao abrir a app |
-| `fetchRandomQuote()` | `GET /api/random` | Uma citação aleatória | Botão **Nova citação** (↻) na faixa |
-| `fetchQuotes()` | `GET /api/quotes` | Um lote de 50 citações aleatórias | Ecrã de citações e reserva sem rede |
+### Exemplos de respostas reais
 
-URL base: `https://zenquotes.io/api`. Exemplos de respostas reais (16/12/2026):
+Respostas reais de 16/12/2026, usadas nos testes (`test/quote_api_test.dart`).
 
 `GET https://zenquotes.io/api/today`
 
@@ -372,8 +558,8 @@ URL base: `https://zenquotes.io/api`. Exemplos de respostas reais (16/12/2026):
 [{"q":"Whatever your heart clings to and confides in, that is really your God.","a":"Martin Luther","h":"<blockquote>&ldquo;Whatever your heart clings to and confides in, that is really your God.&rdquo; &mdash; <footer>Martin Luther<\/footer><\/blockquote>"}]
 ```
 
-`GET https://zenquotes.io/api/quotes` (excerto: são 50 elementos; a resposta
-completa está em `test/fixtures/zenquotes_quotes.json`)
+`GET https://zenquotes.io/api/quotes`: excerto com os dois primeiros dos 50
+elementos. A resposta completa está em `test/fixtures/zenquotes_quotes.json`.
 
 ```json
 [{"q":"A pessimist is one who makes difficulties of his opportunities and an optimist is one who makes opportunities of his difficulties.","a":"Harry S. Truman","c":130,"h":"<blockquote>&ldquo;A pessimist is one who makes difficulties of his opportunities and an optimist is one who makes opportunities of his difficulties.&rdquo; &mdash; <footer>Harry S. Truman</footer></blockquote>"},
@@ -382,15 +568,14 @@ completa está em `test/fixtures/zenquotes_quotes.json`)
 ```
 
 O `/api/random` responde com `Content-Type: application/json`, sem charset.
-Nesse caso o package `http` descodificaria o texto como latin1 e estragaria
-os acentos e as aspas tipográficas, por isso a app descodifica sempre os bytes
-como UTF-8.
+O package `http` descodificaria o texto como latin1 e estragaria os acentos e
+as aspas, por isso a app descodifica sempre os bytes como UTF-8.
 
-### Limite de pedidos
+### Limite de pedidos e HTTP 429
 
 O plano gratuito aceita **5 pedidos por 30 segundos por IP**. Acima disso, a
 ZenQuotes responde com **HTTP 429** e, no lugar da citação, uma mensagem
-(resposta real):
+(resposta real, também usada nos testes):
 
 ```json
 [{"q":"Too many requests. Obtain an auth key for unlimited access.","a":"zenquotes.io","h":"Too many requests. Obtain an auth key for unlimited access @ zenquotes.io"}]
@@ -398,296 +583,187 @@ ZenQuotes responde com **HTTP 429** e, no lugar da citação, uma mensagem
 
 A app protege-se de três formas:
 
-1. **No cliente:** todos os pedidos passam por um `RateLimiter` (janela
+1. **No cliente:** todos os pedidos passam pelo `RateLimiter` (janela
    deslizante de 30 segundos). O 6.º pedido dentro da janela não chega a ser
    feito.
-2. **Na resposta:** tanto o HTTP 429 como a mensagem "Too many requests" (com
-   o autor `zenquotes.io`, mesmo que venha com HTTP 200) contam como limite
-   atingido. A mensagem nunca é mostrada como se fosse uma citação.
-3. **Depois de um limite do servidor:** a app não faz mais pedidos durante 30
-   segundos (`RateLimiter.blockFor`), mesmo que ainda tenha vagas do seu lado.
-   Isto acontece, por exemplo, se outros pedidos saírem do mesmo IP.
+2. **Na resposta:** o HTTP 429 e a mensagem "Too many requests" (com o autor
+   `zenquotes.io`, mesmo com HTTP 200) contam como limite atingido. A
+   mensagem nunca aparece como se fosse uma citação.
+3. **Depois de um 429:** a app não faz mais pedidos durante 30 segundos
+   (`RateLimiter.blockFor`), mesmo que ainda tenha vagas do seu lado.
 
-Com a cache, o uso normal fica muito abaixo do limite: ao abrir a app há no
-máximo 2 pedidos (citação do dia e lote), e no resto do dia só o botão ↻ e o
-"puxar para atualizar" fazem pedidos.
+Com a cache, ao abrir a app há no máximo 2 pedidos (citação do dia e lote).
 
-### Cache local
+### Tempos limite
 
-A cache usa o package `shared_preferences` e fica no dispositivo (é a mesma
-para todas as contas, porque as citações não são dados pessoais).
+| Endpoint | Tempo limite | Constante |
+|----------|--------------|-----------|
+| `/api/random`, `/api/today` | 6 segundos | `quoteRequestTimeout` |
+| `/api/quotes` | 30 segundos (nos testes chegou a demorar cerca de 20 s) | `quoteBatchRequestTimeout` |
+
+### Cache em `shared_preferences`
 
 | Chave | Conteúdo | Validade |
 |-------|----------|----------|
-| `quote_cache.daily` | Citação do dia + dia local em que foi obtida (`aaaa-mm-dd`) | Até o dia mudar: `/api/today` só volta a ser pedido no dia seguinte |
-| `quote_cache.batch` | Lote de 50 citações + momento da obtenção | 24 horas: o lote só volta a ser pedido quando tiver 24 horas ou mais (ou ao puxar para atualizar no ecrã de citações) |
+| `quote_cache.daily` | Citação do dia e o dia local em que foi obtida | Até o dia mudar (relógio do dispositivo): `/api/today` só volta a ser pedido no dia seguinte |
+| `quote_cache.batch` | Lote de 50 citações e o momento em que foi obtido | 24 horas (`quoteBatchMaxAge`), ou até "puxar para atualizar" |
 
-O dia conta pelo relógio do dispositivo (hora local), e não pelo campo `date`
-da API, para mudar à meia-noite de quem usa a app. Se a data guardada do
-lote estiver no futuro (relógio mudado), o lote conta como expirado. Dados
-estragados na cache são ignorados.
+A cache é do dispositivo, não da conta (as citações não são dados pessoais).
+Uma data guardada no futuro conta como expirada, e dados estragados são
+ignorados. Um lote expirado não é apagado: continua a servir de reserva.
 
-Um lote expirado **não é apagado**: se não for possível obter um novo, ainda
-serve como reserva sem rede.
+### Erros e modo offline
 
-### Erros e funcionamento sem rede
-
-Os erros são lançados como `QuoteApiException`, com um tipo, e convertidos em
-mensagens por `quoteErrorMessage` (`lib/utils/error_messages.dart`):
-
-| Tipo | Quando | Mensagem |
-|------|--------|----------|
-| `noConnection` | Sem Internet (`ClientException`) | "Sem ligação à Internet." |
-| `timeout` | Sem resposta em 6 s (`random`, `today`) ou 30 s (`quotes`, que nos testes chegou a demorar ~20 s) | "O serviço de citações demorou demasiado a responder." |
+| Tipo (`QuoteApiErrorType`) | Quando | Mensagem |
+|----------------------------|--------|----------|
+| `noConnection` | Sem Internet | "Sem ligação à Internet." |
+| `timeout` | Sem resposta no tempo limite | "O serviço de citações demorou demasiado a responder." |
 | `rateLimited` | Limite no cliente, HTTP 429 ou "Too many requests" | "Foram pedidas demasiadas citações em pouco tempo. Espera meio minuto." |
 | `server` | Outro código HTTP que não 200 | "O serviço de citações está indisponível de momento." |
 | `invalidResponse` | JSON inválido, lista vazia, ou sem `q` ou `a` | "O serviço de citações devolveu uma resposta inválida." |
 
-Quando a citação do dia ou a aleatória falham, o `QuoteProvider` mostra, por
-esta ordem:
+Se a citação do dia ou a aleatória falharem, a faixa mostra, por esta ordem:
 
-1. uma citação do **lote guardado** (diferente da atual), com a etiqueta
-   "Citação guardada" e o aviso "… A mostrar uma citação guardada.";
-2. se não houver lote, a frase de reserva "A vida é como um filme, escreve o
-   teu próprio final." (etiqueta "Modo offline"), com o aviso do erro.
+1. uma citação do **lote guardado**, com a etiqueta "Citação guardada" e o
+   aviso "… A mostrar uma citação guardada.";
+2. sem lote, a frase de reserva "A vida é como um filme, escreve o teu
+   próprio final.", com a etiqueta "Modo offline".
 
-No ecrã de citações, se o lote não puder ser atualizado, continuam a
-aparecer as citações guardadas, com o aviso do erro. Se não houver nenhuma,
-aparece o botão **Tentar novamente**. Os erros da API nunca afetam os filmes.
+No ecrã de citações, as citações guardadas continuam a aparecer com o aviso
+do erro. Sem nenhuma, aparece o botão **Tentar novamente**. Os erros da API
+nunca afetam os filmes.
 
-## Funcionalidade nativa: biometria
+### Atribuição
 
-Bloqueio da app com impressão digital ou rosto, com o package
-[`local_auth`](https://pub.dev/packages/local_auth) (versão 3), que usa o
-`BiometricPrompt` do Android.
+O plano gratuito obriga a identificar a fonte. A app mostra
+**"Citações: zenquotes.io"** na faixa do ecrã principal e no ecrã de
+citações.
 
-**Como funciona**
+## 7. Tecnologias
 
-- Nas **Definições**, o interruptor **Bloquear a app com biometria** liga a opção.
-  Para a ligar é preciso confirmar a biometria uma vez; desligar não pede
-  nada. Se o dispositivo não tiver sensor ou não tiver nenhuma biometria
-  registada, o interruptor fica desativado com a explicação.
-- Com a opção ligada e sessão iniciada, a app mostra o ecrã de bloqueio:
-  - ao **abrir** (arranque a frio com sessão guardada);
-  - ao **voltar ao primeiro plano** depois de **mais de 30 segundos** em
-    segundo plano (`appLockTimeout`). O tempo em que o próprio diálogo de
-    biometria está aberto não conta.
-- O ecrã de login nunca é bloqueado, e entrar com email ou Google também
-  não (o utilizador acabou de se autenticar).
-- O ecrã de bloqueio abre por cima de todos os outros ecrãs, por isso um
-  formulário a meio continua lá depois de desbloquear. O botão "voltar" não
-  o fecha. Tem **Tentar de novo** e **Terminar sessão**, para ninguém ficar
-  preso.
-- **Terminar sessão desliga o bloqueio neste dispositivo.** A opção é do
-  dispositivo (`shared_preferences`, chave `settings.biometric_lock`), não da
-  conta. Assim, quem sai pelo ecrã de bloqueio (por exemplo, porque a
-  biometria deixou de funcionar) volta a entrar sem ficar preso, e a próxima
-  conta começa com a opção desligada.
-- Só aceita biometria (`biometricOnly: true`), sem o PIN do telemóvel como
-  alternativa. O diálogo do sistema aparece em português
-  (`AndroidAuthMessages`).
+Flutter 3.47.2 e Dart 3.13.2, com Material 3. Packages do `pubspec.yaml`:
 
-**Erros tratados** (mensagens em `lib/utils/error_messages.dart`): sem sensor,
-sem biometria registada, biometria não reconhecida, cancelado, bloqueado
-temporariamente por tentativas a mais (esperar uns segundos) e bloqueado até
-desbloquear o telemóvel com PIN, padrão ou password.
+| Package | Versão | Para que serve |
+|---------|--------|----------------|
+| `firebase_core` | ^5.1.0 | Inicializar o Firebase |
+| `firebase_auth` | ^7.1.0 | Login com email/password e Google, registo, verificação e recuperação de password |
+| `google_sign_in` | ^7.2.0 | Escolha da conta Google (API nova da versão 7) |
+| `cloud_firestore` | ^7.1.0 | Filmes e documento do utilizador, em tempo real; batches, transaction e escritas sem rede |
+| `firebase_storage` | ^14.2.0 | Upload, link e remoção dos posters |
+| `provider` | ^6.1.5+1 | Gestão de estado (`ChangeNotifierProvider`, `MultiProvider`) |
+| `http` | ^1.6.0 | Pedidos à API ZenQuotes |
+| `shared_preferences` | ^2.5.6 | Cache das citações e definições do dispositivo |
+| `local_auth` | ^3.0.4 | Biometria (impressão digital ou rosto) |
+| `local_auth_android` | ^2.4.0 | Textos em português do diálogo de biometria do Android |
+| `image_picker` | ^1.2.4 | Câmara e galeria para o poster |
+| `image` | ^4.13.1 | Compressão do poster (redimensionar e JPEG), em Dart puro |
+| `cupertino_icons` | ^1.0.8 | Ícones iOS, incluído pelo modelo do Flutter (a app usa os ícones Material) |
 
-**Código:** `lib/services/biometric_service.dart` (local_auth),
-`lib/services/app_lock.dart` (quando bloquear, sem dependência do hardware),
-`lib/providers/settings_provider.dart`, `lib/screens/auth/lock_screen.dart`
-e o `AuthGate` em `lib/main.dart` (ciclo de vida da app).
+Desenvolvimento:
 
-**Configuração Android** (pedida pela documentação do `local_auth_android`):
+| Package | Versão | Para que serve |
+|---------|--------|----------------|
+| `flutter_test` | SDK | Testes unitários e de widgets (137 testes) |
+| `flutter_lints` | ^6.0.0 | Regras do `flutter analyze` |
 
-- `MainActivity.kt` herda de `FlutterFragmentActivity` (o `BiometricPrompt`
-  precisa de uma `FragmentActivity`);
-- `AndroidManifest.xml` tem a permissão `android.permission.USE_BIOMETRIC`;
-- `res/values/styles.xml` e `res/values-night/styles.xml`: `LaunchTheme` e
-  `NormalTheme` passam a herdar de `Theme.AppCompat.DayNight.NoActionBar`
-  (evita erros no Android 8 e anteriores).
+Serviços: Firebase Authentication, Cloud Firestore, Cloud Storage for
+Firebase e a API ZenQuotes.
 
-### Como testar no emulador
+## 8. Desafios e soluções
 
-1. Usar uma imagem do emulador com Google APIs ou Google Play (API 28 ou
-   superior). Os perfis "Pixel" têm sensor de impressão digital.
-2. No emulador, abrir **Definições → Segurança → Desbloqueio com impressão
-   digital** (o nome muda conforme a versão). O Android pede primeiro um PIN,
-   padrão ou password para o ecrã de bloqueio.
-3. Quando pedir para tocar no sensor, abrir os controlos do emulador
-   (**⋯ Extended controls → Fingerprint**) e carregar em **Touch the
-   sensor** algumas vezes, até a impressão ficar registada. Também dá pela
-   linha de comandos:
-   ```bash
-   adb -e emu finger touch 1
-   ```
-4. Na app: **Definições (⚙) → Bloquear a app com biometria**. Quando aparecer o
-   diálogo, tocar no sensor com o **Finger 1** (registado). Um dedo
-   diferente (por exemplo `adb -e emu finger touch 2`) conta como não
-   reconhecido; cinco falhas seguidas bloqueiam a biometria durante uns
-   segundos.
-5. Para ver o bloqueio: fechar a app e voltar a abrir, ou ir para o ecrã
-   inicial, esperar mais de 30 segundos e voltar.
+**Conflito de nomes com `AuthProvider`.** O `firebase_auth` também exporta
+uma classe `AuthProvider`, que entrava em conflito com o nosso provider. Os
+ficheiros que precisam dos dois importam só o que usam do `firebase_auth`
+(`import 'package:firebase_auth/firebase_auth.dart' show User;`).
 
-Sem impressão digital registada, o interruptor fica desativado com a
-explicação. Depois de registar uma, sair das Definições e voltar a entrar.
+**`google_sign_in` 7 (API nova).** A versão 7 mudou a forma de usar o
+package. Agora é preciso chamar `GoogleSignIn.instance.initialize()` uma única
+vez antes de qualquer outro método (o `AuthService` guarda esse `Future`) e
+usar `authenticate()` em vez do antigo `signIn()`. A credencial do Firebase é
+criada só com o `idToken`. O cancelamento chega como `GoogleSignInException`
+com o código `canceled` e é mostrado sem fundo de erro. Ao terminar sessão
+também se faz `signOut()` no Google, para a escolha de conta voltar a
+aparecer.
 
-## Definições e modo escuro
+**Índices compostos para `where` + `orderBy`.** O filtro por estado com
+ordenação pela avaliação falhava com `failed-precondition`. A solução foram
+dois índices compostos (`status` + `rating`, ascendente e descendente) em
+`firestore.indexes.json`, e uma mensagem clara em vez do erro técnico.
 
-O ecrã **Definições** (ícone ⚙ na barra do ecrã principal) junta as opções
-do dispositivo. Ficam guardadas com `shared_preferences`, **não** no
-Firestore: são deste telemóvel, não da conta (outra conta no mesmo telemóvel
-vê as mesmas, e a mesma conta noutro telemóvel começa com os valores por
-omissão).
+**Limite de pedidos da ZenQuotes.** Com 5 pedidos por 30 segundos, carregar
+várias vezes em ↻ esgota o limite, e a API devolve a mensagem "Too many
+requests" no lugar da citação, por vezes com HTTP 200. Ficou um `RateLimiter` no cliente, a
+deteção do 429 e da mensagem, uma pausa de 30 s depois de um limite do
+servidor e a cache (citação do dia por dia, lote 24 h).
 
-| Definição | Opções | Por omissão | Chave em `shared_preferences` |
-|-----------|--------|-------------|-------------------------------|
-| Tema | Sistema, Claro, Escuro | Sistema | `settings.theme_mode` (`system`, `light` ou `dark`) |
-| Ordenação por omissão | Decrescente (melhor avaliação primeiro), Crescente | Decrescente | `settings.default_sort_descending` (`bool`) |
-| Bloquear a app com biometria | ligado / desligado | desligado | `settings.biometric_lock` (`bool`) |
+**Bloqueio biométrico a disparar ao voltar da câmara.** A câmara e a galeria
+põem a app em segundo plano. Tirar uma foto pode demorar mais de 30 segundos
+e, ao voltar, o ecrã de bloqueio aparecia por cima do formulário. O tempo
+com a câmara ou a galeria abertas não conta
+(`PosterPickerService.isPicking`), tal como o do próprio diálogo de
+biometria (`BiometricService.isAuthenticating`).
 
-**SettingsProvider** (`lib/providers/settings_provider.dart`)
+**Upload do poster sem ficheiros órfãos.** Com um nome fixo por filme, trocar
+o poster escreveria por cima do antigo, e o link guardado no filme deixaria
+de funcionar se a gravação no Firestore falhasse. A solução foi um nome novo por
+upload (`{movieId}_{n}.jpg`), apagar o antigo só depois de o filme ficar
+gravado com o novo, e apagar o novo se a gravação falhar. As regras de
+limpeza (`PosterCleanup`) são funções puras, com testes. Uma falha a apagar
+só fica registada e nunca desfaz a operação principal.
 
-- `load()` lê tudo uma vez. Se a leitura falhar, ficam os valores por
-  omissão. Um valor guardado **inválido** (um tema desconhecido ou um valor
-  de outro tipo) também volta ao valor por omissão, sem afetar os outros.
-- Cada setter (`setThemeMode`, `setDefaultSortDescending`,
-  `setBiometricLockEnabled`) muda o valor, avisa os listeners e guarda-o. Se
-  guardar falhar, o valor fica em memória até a app fechar.
+**Storage exige o plano Blaze.** O Storage não pode ser ativado no plano
+Spark. Foi preciso passar o projeto para o Blaze, e a região do bucket decide
+se há nível sem custo (ver secção 5). Para não esperar 10 minutos sem rede, o
+`StorageService` confirma a ligação antes do upload e limita as novas
+tentativas a 30 segundos. Sem rede, o filme pode ser guardado sem o poster.
 
-**Modo escuro**
+**Regras do Firestore sem wildcard recursivo.** Uma regra
+`users/{uid}/{document=**}` parecia mais simples, mas as regras somam-se e
+deixaria gravar filmes sem validação. Cada coleção tem a sua regra.
 
-- `main.dart` cria os dois temas com `ColorScheme.fromSeed` (semente
-  `Colors.indigo`, `useMaterial3: true`), um com `Brightness.light` e outro
-  com `Brightness.dark` (`lib/utils/app_theme.dart`). O `MaterialApp`
-  recebe `theme`, `darkTheme` e `themeMode` do `SettingsProvider`.
-- Com **Sistema**, a app segue o tema do telemóvel e muda sozinha quando
-  ele muda. A troca de tema é animada pelo próprio `MaterialApp`.
-- **Sem piscar no arranque**: `main()` espera pelo `SettingsProvider.load()`
-  antes do `runApp`, por isso o primeiro frame já tem o tema guardado.
-- Os ecrãs não usam cores fixas para texto e fundos: usam
-  `Theme.of(context).colorScheme` (`primary`, `onSurfaceVariant` para o
-  texto secundário, `primaryContainer` na faixa da citação,
-  `surfaceContainerHighest` nas notas, `error` nos erros). O verde de
-  sucesso e o laranja de aviso, que o `ColorScheme` não tem, estão em
-  `StatusColors` (uma `ThemeExtension`), com tons escuros no tema claro e
-  tons claros no tema escuro. As SnackBars de sucesso, aviso e erro passam
-  por `StatusSnackBars` (`lib/widgets/common/status_snack_bar.dart`).
-- A barra superior é índigo com texto branco no tema claro e índigo escuro
-  (`primaryContainer`) no tema escuro. Os testes confirmam que o texto
-  destas combinações tem contraste de pelo menos 4,5:1 nos dois temas.
+**Modo offline com escritas pendentes.** Sem rede, o `Future` de uma escrita
+no Firestore só termina quando o servidor confirmar, e a app ficava presa a
+carregar. As escritas têm um tempo limite de 8 segundos
+(`firestoreWriteTimeout`): sem resposta, a operação conta como pendente, a
+app avisa que vai ser sincronizada e volta ao ecrã anterior. As operações
+usam batches (que funcionam sem rede) em vez de transactions, exceto a
+criação do documento do utilizador, que volta a ser tentada no login
+seguinte.
 
-**Ordenação por omissão**
+**Acentos estragados no `/api/random`.** A resposta não indica o charset e o
+`http` usava latin1. A app passou a descodificar sempre os bytes como UTF-8.
 
-- O `DataProvider` começa com a ordenação das definições e volta a ela
-  sempre que o utilizador muda (entrar, sair ou trocar de conta).
-- O botão ★ do ecrã principal continua a alternar a ordem, mas só até
-  fechar a app ou terminar sessão: não muda a definição.
-- Mudar a ordenação por omissão nas definições aplica-a logo à lista.
+## 9. Melhorias futuras
 
-## Posters (Firebase Storage)
+- **iOS:** configurar o Firebase para iOS (`flutterfire configure`), o login
+  com Google e testar a câmara e o Face ID. As descrições de câmara e fotos já
+  estão no `Info.plist`.
+- **Mais fornecedores de login:** Apple, Microsoft ou GitHub no Firebase
+  Authentication.
+- **Notificações push** com Firebase Cloud Messaging, por exemplo para
+  lembrar os filmes em "Quero ver".
+- **Pesquisa avançada:** por título, realizador ou género, e filtros
+  combinados (com os índices compostos necessários).
+- **Multi-idioma:** ficheiros de localização (por exemplo português e
+  inglês) e um seletor de idioma nas definições.
+- **Cache de imagens em disco**, para os posters aparecerem sem rede.
+- **Analytics** (Firebase Analytics) para perceber que funcionalidades são
+  usadas.
+- **Cloud Functions** para apagar os posters que ficam órfãos quando a
+  limpeza falha sem rede, e para apagar os dados de uma conta removida.
+- **Paginação** da lista para lá dos primeiros 50 filmes.
 
-Cada filme pode ter um poster, guardado no Firebase Storage (bucket
-`movie-library-p2.firebasestorage.app`).
+## 10. Créditos
 
-**Escolher o poster** (formulário de adicionar e editar)
-
-- **Escolher poster** (ou **Trocar poster**) abre um menu com **Tirar foto**
-  (câmara) e **Escolher da galeria** (`image_picker`). **Remover poster**
-  tira o poster ao filme.
-- A imagem é comprimida logo ao escolher, fora da thread da interface
-  (`Isolate.run`): no máximo **1024 px no lado maior**, **JPEG com qualidade
-  80**, com a orientação da foto aplicada (`compressPosterImage`, em
-  `lib/services/poster_picker_service.dart`). O `image_picker` já reduz a foto
-  a 2048 px, para a compressão ser mais rápida.
-- A pré-visualização mostra o poster novo. Só é enviado ao carregar em
-  **Guardar Filme**.
-
-**Compressão: package `image`**. É Dart puro: não tem código nativo, por
-isso funciona com qualquer versão do Flutter sem configuração Android e dá
-para testar sem telemóvel (`test/poster_test.dart`). O custo é ser mais lento
-do que uma biblioteca nativa (como o `flutter_image_compress`). Isso é
-compensado por correr num isolate e pela redução prévia do `image_picker`.
-
-**Guardar** (`DataProvider.saveMovie`)
-
-1. Um filme novo recebe logo o ID do Firestore (`FirestoreService.newMovieId`,
-   sem gravar nada). O `addMovie` usa esse ID.
-2. O poster é enviado para `users/{uid}/posters/{movieId}_{n}.jpg`, em que
-   `n` é o instante do upload em milissegundos. A barra de progresso segue
-   os `snapshotEvents` do upload ("A enviar o poster... 45%").
-3. O filme é gravado no Firestore com `posterUrl` (link de download) e
-   `posterPath`.
-
-Cada upload tem um nome novo (`_{n}`) para nunca escrever por cima do poster
-antigo. Assim, o antigo só é apagado depois de o filme estar gravado com o
-novo, e, se gravar falhar, o filme continua com o poster antigo intacto. Com
-um nome fixo, o upload substituía o ficheiro e o link antigo deixava de
-funcionar.
-
-**Ficheiros órfãos** (`PosterCleanup`, em `lib/services/storage_service.dart`)
-
-| Situação | O que é apagado no Storage |
-|----------|----------------------------|
-| Apagar um filme | O poster dele, depois de o filme ser apagado |
-| Trocar o poster | O antigo, só depois de o filme ficar gravado com o novo |
-| Remover o poster | O antigo, depois de gravar o filme sem poster |
-| Upload correu bem, mas gravar no Firestore falhou | O poster acabado de enviar (o filme fica como estava) |
-| Upload correu bem, mas não foi possível obter o link | O ficheiro enviado |
-
-Estas limpezas correm em segundo plano. Uma falha a apagar (por exemplo, sem
-rede) fica registada no log e **nunca** impede a operação principal. Só são
-apagados ficheiros dentro de `users/{uid}/posters/` (`isPosterPathOf`).
-
-**Sem rede e outros erros**
-
-- Antes do upload, a app confirma se o Storage está acessível. Sem rede, o
-  Storage desiste ao fim de 30 segundos (`storageRetryTime`), em vez dos 10
-  minutos por omissão.
-- Se o upload falhar, nada é gravado e aparece o diálogo **Poster não
-  enviado**, com a razão ("Sem ligação à Internet: o poster só pode ser
-  enviado com rede."). A opção **Guardar sem o poster** grava o filme sem o
-  poster novo (numa edição, fica o que já tinha) e avisa que pode ser
-  acrescentado mais tarde. **Voltar** mantém o formulário com o poster
-  escolhido, para tentar de novo.
-- Há mensagens em português para: permissão da câmara ou das fotos recusada,
-  dispositivo sem câmara, câmara ou galeria fechada sem escolher nada, imagem
-  que não se consegue abrir, upload recusado pelo servidor e falta de espaço.
-- Ao carregar um poster (lista e detalhes) aparece um indicador. Se falhar
-  (sem rede ou ficheiro apagado), aparece um ícone de imagem partida e, nos
-  detalhes, "Não foi possível carregar o poster.". Os filmes sem poster
-  mostram o ícone por omissão (na lista, com a cor do estado).
-
-**Câmara e bloqueio com biometria**: o tempo com a câmara ou a galeria
-abertas não conta para o bloqueio de 30 segundos
-(`PosterPickerService.isPicking`, consultado pelo `AuthGate`).
-
-**Configuração nativa** (pedida pela documentação das versões instaladas:
-`image_picker` 1.2.4, `image_picker_android` 0.8.13+25, `firebase_storage`
-14.2.0):
-
-- **Android**: não é preciso nada. O `image_picker` usa as intents da câmara
-  e da galeria (Photo Picker no Android 13+), sem permissões no manifesto. O
-  `minSdk` 24 pedido pelo `image_picker_android` e pelo `firebase_storage` é
-  o valor por omissão do Flutter 3.47. Para o caso de o Android fechar a app
-  enquanto a câmara está aberta, o formulário chama `retrieveLostData()` ao
-  abrir e recupera a foto.
-- **iOS** (a app não está configurada para iOS, mas fica preparada):
-  `NSCameraUsageDescription` e `NSPhotoLibraryUsageDescription` em
-  `ios/Runner/Info.plist`.
-
-**Limitações**
-
-- Sem rede, um poster removido ou de um filme apagado não é apagado do
-  Storage (fica registado no log) e fica órfão.
-- Os posters não ficam em cache no disco: sem rede, os que ainda não foram
-  vistos nesta sessão aparecem com o ícone de erro.
-- Um poster novo só pode ser enviado com rede (o Storage, ao contrário do
-  Firestore, não guarda uploads para mais tarde).
-
-## Dependências
-
-`firebase_core`, `cloud_firestore`, `firebase_auth`, `google_sign_in`, `provider`,
-`http`, `shared_preferences` (cache das citações e definições), `local_auth` e
-`local_auth_android` (biometria; o segundo só para os textos do diálogo em
-português), `firebase_storage` (posters), `image_picker` (câmara e galeria),
-`image` (compressão dos posters) e `cupertino_icons`.
+- **Autores:** Deyve Silva (a22403432) e Rodrigo Beleza (a22407392).
+- **Universidade Lusófona**, unidade curricular **Sistemas Móveis
+  Empresariais**.
+- **[ZenQuotes](https://zenquotes.io):** citações da API gratuita.
+- **[Firebase](https://firebase.google.com):** Authentication, Cloud
+  Firestore e Cloud Storage.
+- **[Flutter](https://flutter.dev)** e **Dart**.
+- **Packages:** `firebase_core`, `firebase_auth`, `cloud_firestore`,
+  `firebase_storage`, `google_sign_in`, `provider`, `http`,
+  `shared_preferences`, `local_auth`, `local_auth_android`, `image_picker`,
+  `image`, `cupertino_icons` e `flutter_lints`, com os respetivos autores e
+  contribuidores em [pub.dev](https://pub.dev).
