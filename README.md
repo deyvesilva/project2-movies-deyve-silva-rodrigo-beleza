@@ -30,7 +30,7 @@ sincronizadas quando a rede voltar. Os erros aparecem com mensagens claras em
 português, sem texto técnico, e a app inclui testes automáticos à lógica que
 não depende do telemóvel.
 
-Vídeo de demonstração: LINK_DO_VIDEO_AQUI
+Vídeo de demonstração: https://youtu.be/WNmrO5yLM1Y
 
 ### Galeria
 
