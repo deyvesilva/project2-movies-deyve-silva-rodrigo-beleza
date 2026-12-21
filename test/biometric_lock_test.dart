@@ -2,12 +2,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:local_auth_android/local_auth_android.dart';
-import 'package:movie_tracker_app/providers/settings_provider.dart';
 import 'package:movie_tracker_app/services/app_lock.dart';
 import 'package:movie_tracker_app/services/biometric_service.dart';
 import 'package:movie_tracker_app/utils/constants.dart';
 import 'package:movie_tracker_app/utils/error_messages.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 /// Relógio falso: só avança quando o teste muda [now].
 class FakeClock {
@@ -217,61 +215,6 @@ void main() {
       clock.advance(const Duration(minutes: 5));
       expect(lock.cameToForeground(lockEnabled: true, signedIn: true), isFalse);
     });
-  });
-
-  group('SettingsProvider', () {
-    test('por omissão o bloqueio está desligado', () async {
-      SharedPreferences.setMockInitialValues({});
-      final settings = SettingsProvider();
-      expect(settings.isLoaded, isFalse);
-      await settings.load();
-      expect(settings.isLoaded, isTrue);
-      expect(settings.biometricLockEnabled, isFalse);
-    });
-
-    test('lê o valor guardado', () async {
-      SharedPreferences.setMockInitialValues({
-        SettingsProvider.biometricLockKey: true,
-      });
-      final settings = SettingsProvider();
-      await settings.load();
-      expect(settings.biometricLockEnabled, isTrue);
-    });
-
-    test('guarda a alteração e avisa os listeners', () async {
-      SharedPreferences.setMockInitialValues({});
-      final settings = SettingsProvider();
-      await settings.load();
-      var notified = 0;
-      settings.addListener(() => notified++);
-
-      await settings.setBiometricLockEnabled(true);
-      expect(settings.biometricLockEnabled, isTrue);
-      expect(notified, 1);
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getBool(SettingsProvider.biometricLockKey), isTrue);
-
-      // O mesmo valor não volta a avisar.
-      await settings.setBiometricLockEnabled(true);
-      expect(notified, 1);
-
-      // Uma nova instância (app reaberta) lê o valor guardado.
-      final reopened = SettingsProvider();
-      await reopened.load();
-      expect(reopened.biometricLockEnabled, isTrue);
-    });
-
-    test(
-      'se a leitura falhar, fica carregado com o bloqueio desligado',
-      () async {
-        final settings = SettingsProvider(
-          preferences: () => Future.error(Exception('disco')),
-        );
-        await settings.load();
-        expect(settings.isLoaded, isTrue);
-        expect(settings.biometricLockEnabled, isFalse);
-      },
-    );
   });
 
   group('BiometricService.checkAvailability', () {

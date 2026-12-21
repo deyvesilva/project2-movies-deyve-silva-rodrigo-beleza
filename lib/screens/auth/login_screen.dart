@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
 import '../../utils/validators.dart';
+import '../../widgets/common/status_snack_bar.dart';
 import 'register_screen.dart';
 
 /// Ecrã de entrada: email/password, Google e recuperação de password.
@@ -30,18 +31,17 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _showResult(
-    ScaffoldMessengerState messenger,
+    StatusSnackBars snackBars,
     AuthResult result,
     String message,
   ) {
     if (result == AuthResult.success) return;
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(message),
-        // Cancelar não é um erro: a mensagem aparece sem fundo vermelho.
-        backgroundColor: result == AuthResult.failure ? Colors.red : null,
-      ),
-    );
+    // Cancelar não é um erro: a mensagem aparece com as cores normais.
+    if (result == AuthResult.failure) {
+      snackBars.error(message);
+    } else {
+      snackBars.info(message);
+    }
   }
 
   Future<void> _signInWithEmail() async {
@@ -49,20 +49,20 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     final auth = context.read<AuthProvider>();
-    final messenger = ScaffoldMessenger.of(context);
+    final snackBars = StatusSnackBars.of(context);
     final result = await auth.signInWithEmail(
       _emailController.text.trim(),
       _passwordController.text,
     );
-    _showResult(messenger, result, auth.errorMessage);
+    _showResult(snackBars, result, auth.errorMessage);
   }
 
   Future<void> _signInWithGoogle() async {
     FocusScope.of(context).unfocus();
     final auth = context.read<AuthProvider>();
-    final messenger = ScaffoldMessenger.of(context);
+    final snackBars = StatusSnackBars.of(context);
     final result = await auth.signInWithGoogle();
-    _showResult(messenger, result, auth.errorMessage);
+    _showResult(snackBars, result, auth.errorMessage);
   }
 
   Future<void> _resetPassword() async {
@@ -74,23 +74,18 @@ class _LoginScreenState extends State<LoginScreen> {
     if (email == null || !mounted) return;
 
     final auth = context.read<AuthProvider>();
-    final messenger = ScaffoldMessenger.of(context);
+    final snackBars = StatusSnackBars.of(context);
     final result = await auth.sendPasswordResetEmail(email);
     if (result == AuthResult.success) {
       // O Firebase não indica se o email existe (proteção contra
       // enumeração de contas), por isso a mensagem é condicional.
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            'Se existir uma conta com $email, vais receber um email '
-            'para definir uma nova password.',
-          ),
-          backgroundColor: Colors.green,
-          duration: const Duration(seconds: 6),
-        ),
+      snackBars.success(
+        'Se existir uma conta com $email, vais receber um email '
+        'para definir uma nova password.',
+        duration: const Duration(seconds: 6),
       );
     } else {
-      _showResult(messenger, result, auth.errorMessage);
+      _showResult(snackBars, result, auth.errorMessage);
     }
   }
 
@@ -104,7 +99,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final isLoading = context.watch<AuthProvider>().isLoading;
-    final primary = Theme.of(context).primaryColor;
+    final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       body: SafeArea(
@@ -116,7 +111,7 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(Icons.movie_filter, size: 80, color: primary),
+                  Icon(Icons.movie_filter, size: 80, color: scheme.primary),
                   const SizedBox(height: 8),
                   const Text(
                     'My Movie Library 🎬',
@@ -124,10 +119,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
+                  Text(
                     'Entra para veres a tua biblioteca',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.grey),
+                    style: TextStyle(color: scheme.onSurfaceVariant),
                   ),
                   const SizedBox(height: 32),
 
@@ -184,34 +179,34 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 8),
 
-                  ElevatedButton(
+                  FilledButton(
                     onPressed: isLoading ? null : _signInWithEmail,
-                    style: ElevatedButton.styleFrom(
+                    style: FilledButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
-                      backgroundColor: primary,
-                      foregroundColor: Colors.white,
                     ),
+                    // Com o botão desativado, o indicador fica com a cor
+                    // principal (o branco não se via no fundo cinzento).
                     child: isLoading
                         ? const SizedBox(
                             height: 20,
                             width: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
+                            child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Text('Entrar', style: TextStyle(fontSize: 16)),
                   ),
                   const SizedBox(height: 16),
 
-                  const Row(
+                  Row(
                     children: [
-                      Expanded(child: Divider()),
+                      const Expanded(child: Divider()),
                       Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 8),
-                        child: Text('ou', style: TextStyle(color: Colors.grey)),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Text(
+                          'ou',
+                          style: TextStyle(color: scheme.onSurfaceVariant),
+                        ),
                       ),
-                      Expanded(child: Divider()),
+                      const Expanded(child: Divider()),
                     ],
                   ),
                   const SizedBox(height: 16),
@@ -310,7 +305,7 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancelar'),
         ),
-        ElevatedButton(onPressed: _submit, child: const Text('Enviar')),
+        FilledButton(onPressed: _submit, child: const Text('Enviar')),
       ],
     );
   }

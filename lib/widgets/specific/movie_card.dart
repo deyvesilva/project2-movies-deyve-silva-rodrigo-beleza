@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/movie.dart';
+import '../../utils/app_theme.dart';
 import '../../utils/constants.dart';
 
 /// Cartão de um filme na lista do ecrã principal.
@@ -13,6 +14,7 @@ class MovieCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final duration = movie.duration > 0 ? ' • ${movie.duration} min' : '';
+    final (background, foreground) = _statusColors(context, movie.status);
 
     return Card(
       elevation: 3,
@@ -21,8 +23,8 @@ class MovieCard extends StatelessWidget {
         contentPadding: const EdgeInsets.all(12),
         leading: CircleAvatar(
           radius: 25,
-          backgroundColor: _getStatusColor(movie.status),
-          child: const Icon(Icons.movie, color: Colors.white),
+          backgroundColor: background,
+          child: Icon(Icons.movie, color: foreground),
         ),
         title: Text(
           movie.title,
@@ -48,14 +50,18 @@ class MovieCard extends StatelessWidget {
     );
   }
 
-  Color _getStatusColor(String status) {
+  /// Fundo e cor do ícone do círculo de cada estado, do tema atual: verde
+  /// (Visto), cor principal (A ver) e laranja (Quero ver).
+  static (Color, Color) _statusColors(BuildContext context, String status) {
+    final scheme = Theme.of(context).colorScheme;
+    final colors = StatusColors.of(context);
     switch (status) {
       case statusWatched:
-        return Colors.green;
+        return (colors.success, colors.onSuccess);
       case statusWatching:
-        return Colors.blue;
+        return (scheme.primary, scheme.onPrimary);
       default:
-        return Colors.orange;
+        return (colors.warning, colors.onWarning);
     }
   }
 }

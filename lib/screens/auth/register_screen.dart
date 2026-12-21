@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
 import '../../utils/validators.dart';
+import '../../widgets/common/status_snack_bar.dart';
 
 /// Registo com email e password. A conta fica logo com sessão iniciada e é
 /// enviado um email de verificação, sem bloquear a entrada na app.
@@ -38,30 +39,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final auth = context.read<AuthProvider>();
     // Guardado antes do await: este ecrã é fechado assim que a conta é
     // criada, mas a SnackBar continua visível no ecrã principal.
-    final messenger = ScaffoldMessenger.of(context);
+    final snackBars = StatusSnackBars.of(context);
     final email = _emailController.text.trim();
 
     final result = await auth.register(email, _passwordController.text);
 
-    if (result == AuthResult.success) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            auth.verificationEmailSent
-                ? 'Conta criada! Enviámos um email de verificação para '
-                      '$email.'
-                : 'Conta criada, mas não foi possível enviar o email de '
-                      'verificação.',
-          ),
-          backgroundColor: auth.verificationEmailSent
-              ? Colors.green
-              : Colors.orange.shade800,
-          duration: const Duration(seconds: 6),
-        ),
+    const duration = Duration(seconds: 6);
+    if (result != AuthResult.success) {
+      snackBars.error(auth.errorMessage);
+    } else if (auth.verificationEmailSent) {
+      snackBars.success(
+        'Conta criada! Enviámos um email de verificação para $email.',
+        duration: duration,
       );
     } else {
-      messenger.showSnackBar(
-        SnackBar(content: Text(auth.errorMessage), backgroundColor: Colors.red),
+      snackBars.warning(
+        'Conta criada, mas não foi possível enviar o email de verificação.',
+        duration: duration,
       );
     }
   }
@@ -83,14 +77,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     final isLoading = context.watch<AuthProvider>().isLoading;
-    final primary = Theme.of(context).primaryColor;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Criar Conta'),
-        backgroundColor: primary,
-        foregroundColor: Colors.white,
-      ),
+      appBar: AppBar(title: const Text('Criar Conta')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24.0),
         child: Form(
@@ -140,21 +129,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
               const SizedBox(height: 32),
 
-              ElevatedButton(
+              FilledButton(
                 onPressed: isLoading ? null : _register,
-                style: ElevatedButton.styleFrom(
+                style: FilledButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 16),
-                  backgroundColor: primary,
-                  foregroundColor: Colors.white,
                 ),
                 child: isLoading
                     ? const SizedBox(
                         height: 20,
                         width: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
+                        child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Text('Criar conta', style: TextStyle(fontSize: 16)),
               ),

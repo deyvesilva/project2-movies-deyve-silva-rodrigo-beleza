@@ -17,8 +17,9 @@ inserir citações nas notas dos filmes (ver [API externa](#api-externa-zenquote
 | Entrar | `lib/screens/auth/login_screen.dart` | Login com email e password, botão **Entrar com Google**, recuperação de password ("Esqueceste-te da password?") e ligação para o registo. |
 | Criar conta | `lib/screens/auth/register_screen.dart` | Registo com email, password e confirmação. Envia o email de verificação, sem impedir a entrada na app. |
 | Bloqueio | `lib/screens/auth/lock_screen.dart` | Pede a biometria quando o bloqueio está ligado (ao abrir a app e ao voltar depois de mais de 30 segundos fora dela). Tem os botões **Tentar de novo** e **Terminar sessão**. |
-| Perfil | `lib/screens/profile/profile_screen.dart` | Email, se o email está verificado, fornecedor de login (Google ou email e password), número de filmes guardados, interruptor **Bloquear a app com biometria** e botão **Terminar sessão**. Abre-se pelo ícone de perfil no ecrã principal. |
-| Biblioteca (principal) | `lib/screens/home/home_screen.dart` | Citação do dia da ZenQuotes (com os botões **Nova citação** ↻ e **Ver citações** ❝), filtro por estado (Todos, Quero ver, A ver, Visto), lista de filmes ordenada pela avaliação, botão para alternar a ordenação (crescente/decrescente), ação **Marcar todos como vistos** (✓✓), acesso ao perfil e botão **+** para adicionar um filme. |
+| Perfil | `lib/screens/profile/profile_screen.dart` | Só os dados da conta: email, se o email está verificado, fornecedor de login (Google ou email e password), número de filmes guardados e botão **Terminar sessão**. Abre-se pelo ícone de perfil no ecrã principal. |
+| Definições | `lib/screens/settings/settings_screen.dart` | **Tema** (Sistema, Claro, Escuro), **Ordenação por omissão** da lista (decrescente ou crescente) e interruptor **Bloquear a app com biometria**. Abre-se pelo ícone ⚙ no ecrã principal. Ver [Definições e modo escuro](#definições-e-modo-escuro). |
+| Biblioteca (principal) | `lib/screens/home/home_screen.dart` | Citação do dia da ZenQuotes (com os botões **Nova citação** ↻ e **Ver citações** ❝), filtro por estado (Todos, Quero ver, A ver, Visto), lista de filmes ordenada pela avaliação, botão para alternar a ordenação (crescente/decrescente), ação **Marcar todos como vistos** (✓✓), acesso ao perfil e às definições e botão **+** para adicionar um filme. |
 | Detalhes do filme | `lib/screens/detail/movie_detail_screen.dart` | Mostra todos os dados do filme, com botões para editar e para apagar (com diálogo de confirmação). |
 | Adicionar / Editar filme | `lib/screens/form/add_edit_screen.dart` | Formulário com título, realizador, género, duração, estado de visualização, avaliação (0 a 5 estrelas) e notas pessoais. Por baixo das notas, **Inserir citação nas notas** acrescenta a citação mostrada no ecrã principal e **Escolher outra** abre o ecrã de citações. Tem botões **Guardar Filme** e **Cancelar**. |
 | Citações | `lib/screens/quotes/quotes_screen.dart` | Lista do lote de 50 citações (guardado durante 24 horas), com "puxar para atualizar". Aberto pelo formulário, um toque acrescenta a citação às notas do filme; aberto pelo ecrã principal, mostra-a num diálogo com a opção **Copiar**. |
@@ -73,16 +74,19 @@ inserir citações nas notas dos filmes (ver [API externa](#api-externa-zenquote
   ecrã de citações e inserção de citações nas notas dos filmes. Cache local,
   limite de pedidos e funcionamento sem rede descritos em
   [API externa](#api-externa-zenquotes).
-- **Bloqueio com biometria (funcionalidade nativa)**: opção no perfil para
-  pedir a impressão digital ou o rosto ao abrir a app e ao voltar a ela
+- **Bloqueio com biometria (funcionalidade nativa)**: opção nas definições
+  para pedir a impressão digital ou o rosto ao abrir a app e ao voltar a ela
   depois de mais de 30 segundos. Ver
   [Funcionalidade nativa](#funcionalidade-nativa-biometria).
+- **Definições e modo escuro (extra)**: tema do sistema, claro ou escuro,
+  e ordenação por omissão da lista, guardados no dispositivo. Ver
+  [Definições e modo escuro](#definições-e-modo-escuro).
 
 ## Estrutura de pastas
 
 ```
 lib/
-├── main.dart                         # Inicializa o Firebase e regista os Providers
+├── main.dart                         # Inicializa o Firebase, lê as definições, regista os Providers e aplica o tema
 ├── firebase_options.dart             # Configuração gerada pelo FlutterFire CLI (só Android)
 ├── models/
 │   ├── movie.dart                    # Modelo Movie + conversão de/para Firestore
@@ -91,7 +95,7 @@ lib/
 │   ├── auth_provider.dart            # Sessão: utilizador atual, login, registo e erros
 │   ├── data_provider.dart            # Filmes do utilizador atual: streams, filtro, ordenação e escritas
 │   ├── quote_provider.dart           # Citação do dia, citação aleatória e lote (com cache e reserva)
-│   └── settings_provider.dart        # Definições do dispositivo (bloqueio com biometria), em shared_preferences
+│   └── settings_provider.dart        # Definições do dispositivo (tema, ordenação por omissão, biometria), em shared_preferences
 ├── screens/
 │   ├── auth/
 │   │   ├── lock_screen.dart          # Ecrã de bloqueio (biometria, tentar de novo, terminar sessão)
@@ -104,9 +108,11 @@ lib/
 │   ├── form/
 │   │   └── add_edit_screen.dart      # Formulário para adicionar/editar
 │   ├── profile/
-│   │   └── profile_screen.dart       # Dados da conta, bloqueio com biometria e "Terminar sessão"
-│   └── quotes/
-│       └── quotes_screen.dart        # Lote de citações (ver, copiar ou inserir nas notas)
+│   │   └── profile_screen.dart       # Dados da conta e "Terminar sessão"
+│   ├── quotes/
+│   │   └── quotes_screen.dart        # Lote de citações (ver, copiar ou inserir nas notas)
+│   └── settings/
+│       └── settings_screen.dart      # Tema, ordenação por omissão e bloqueio com biometria
 ├── services/
 │   ├── app_lock.dart                 # Quando bloquear (arranque e regresso do segundo plano), com relógio injetável
 │   ├── auth_service.dart             # Firebase Auth e Google Sign-In
@@ -116,21 +122,24 @@ lib/
 │   ├── quote_cache.dart              # Cache das citações (shared_preferences) e regras de validade
 │   └── rate_limiter.dart             # Limite de 5 pedidos por 30 segundos no cliente
 ├── utils/
+│   ├── app_theme.dart                # Temas claro e escuro (ColorScheme.fromSeed) e cores de sucesso/aviso (StatusColors)
 │   ├── constants.dart                # Géneros, estados, tempos limite (incl. bloqueio), password e limites do Firestore e da ZenQuotes
 │   ├── error_messages.dart           # Converte erros do Firebase, do login, da API de citações e da biometria em mensagens legíveis
 │   └── validators.dart               # Validações dos formulários (filmes, email e password)
 └── widgets/
     ├── common/
-    │   └── quote_banner.dart         # Faixa com a citação e os botões "Nova citação" e "Ver citações"
+    │   ├── quote_banner.dart         # Faixa com a citação e os botões "Nova citação" e "Ver citações"
+    │   └── status_snack_bar.dart     # SnackBars de sucesso, aviso e erro com as cores do tema
     └── specific/
         └── movie_card.dart           # Cartão de um filme na lista
 test/
 ├── auth_error_messages_test.dart     # Mensagens dos erros de autenticação
-├── biometric_lock_test.dart          # Quando bloquear, SettingsProvider e BiometricService (sem hardware)
+├── biometric_lock_test.dart          # Quando bloquear e BiometricService (sem hardware)
 ├── data_layer_test.dart              # Divisão em batches, erros do Firestore e DataProvider sem sessão
 ├── quote_api_test.dart               # Respostas da ZenQuotes, limite de pedidos, cache e QuoteProvider
 ├── fixtures/
 │   └── zenquotes_quotes.json         # Resposta real de /api/quotes (50 citações)
+├── settings_provider_test.dart       # SettingsProvider, ordenação no DataProvider, contraste dos temas e ecrã de definições
 ├── validators_test.dart              # Validações dos formulários
 └── widget_test.dart                  # Testes unitários a Movie.fromFirestore e toFirestore
 firebase_rules/
@@ -139,7 +148,8 @@ firebase_rules/
 firestore.indexes.json                # Índices compostos do Firestore
 ```
 
-A gestão de estado usa o package **provider** (`AuthProvider`, `DataProvider` e `QuoteProvider`).
+A gestão de estado usa o package **provider** (`AuthProvider`, `DataProvider`,
+`QuoteProvider` e `SettingsProvider`).
 
 O `firebase_auth` também exporta uma classe `AuthProvider`. Por isso, os
 ficheiros que importam o `firebase_auth` junto com o nosso provider importam
@@ -429,7 +439,7 @@ Bloqueio da app com impressão digital ou rosto, com o package
 
 **Como funciona**
 
-- No **Perfil**, o interruptor **Bloquear a app com biometria** liga a opção.
+- Nas **Definições**, o interruptor **Bloquear a app com biometria** liga a opção.
   Para a ligar é preciso confirmar a biometria uma vez; desligar não pede
   nada. Se o dispositivo não tiver sensor ou não tiver nenhuma biometria
   registada, o interruptor fica desativado com a explicação.
@@ -486,7 +496,7 @@ e o `AuthGate` em `lib/main.dart` (ciclo de vida da app).
    ```bash
    adb -e emu finger touch 1
    ```
-4. Na app: **Perfil → Bloquear a app com biometria**. Quando aparecer o
+4. Na app: **Definições (⚙) → Bloquear a app com biometria**. Quando aparecer o
    diálogo, tocar no sensor com o **Finger 1** (registado). Um dedo
    diferente (por exemplo `adb -e emu finger touch 2`) conta como não
    reconhecido; cinco falhas seguidas bloqueiam a biometria durante uns
@@ -495,7 +505,60 @@ e o `AuthGate` em `lib/main.dart` (ciclo de vida da app).
    inicial, esperar mais de 30 segundos e voltar.
 
 Sem impressão digital registada, o interruptor fica desativado com a
-explicação. Depois de registar uma, sair do Perfil e voltar a entrar.
+explicação. Depois de registar uma, sair das Definições e voltar a entrar.
+
+## Definições e modo escuro
+
+O ecrã **Definições** (ícone ⚙ na barra do ecrã principal) junta as opções
+do dispositivo. Ficam guardadas com `shared_preferences`, **não** no
+Firestore: são deste telemóvel, não da conta (outra conta no mesmo telemóvel
+vê as mesmas, e a mesma conta noutro telemóvel começa com os valores por
+omissão).
+
+| Definição | Opções | Por omissão | Chave em `shared_preferences` |
+|-----------|--------|-------------|-------------------------------|
+| Tema | Sistema, Claro, Escuro | Sistema | `settings.theme_mode` (`system`, `light` ou `dark`) |
+| Ordenação por omissão | Decrescente (melhor avaliação primeiro), Crescente | Decrescente | `settings.default_sort_descending` (`bool`) |
+| Bloquear a app com biometria | ligado / desligado | desligado | `settings.biometric_lock` (`bool`) |
+
+**SettingsProvider** (`lib/providers/settings_provider.dart`)
+
+- `load()` lê tudo uma vez. Se a leitura falhar, ficam os valores por
+  omissão. Um valor guardado **inválido** (um tema desconhecido ou um valor
+  de outro tipo) também volta ao valor por omissão, sem afetar os outros.
+- Cada setter (`setThemeMode`, `setDefaultSortDescending`,
+  `setBiometricLockEnabled`) muda o valor, avisa os listeners e guarda-o. Se
+  guardar falhar, o valor fica em memória até a app fechar.
+
+**Modo escuro**
+
+- `main.dart` cria os dois temas com `ColorScheme.fromSeed` (semente
+  `Colors.indigo`, `useMaterial3: true`), um com `Brightness.light` e outro
+  com `Brightness.dark` (`lib/utils/app_theme.dart`). O `MaterialApp`
+  recebe `theme`, `darkTheme` e `themeMode` do `SettingsProvider`.
+- Com **Sistema**, a app segue o tema do telemóvel e muda sozinha quando
+  ele muda. A troca de tema é animada pelo próprio `MaterialApp`.
+- **Sem piscar no arranque**: `main()` espera pelo `SettingsProvider.load()`
+  antes do `runApp`, por isso o primeiro frame já tem o tema guardado.
+- Os ecrãs não usam cores fixas para texto e fundos: usam
+  `Theme.of(context).colorScheme` (`primary`, `onSurfaceVariant` para o
+  texto secundário, `primaryContainer` na faixa da citação,
+  `surfaceContainerHighest` nas notas, `error` nos erros). O verde de
+  sucesso e o laranja de aviso, que o `ColorScheme` não tem, estão em
+  `StatusColors` (uma `ThemeExtension`), com tons escuros no tema claro e
+  tons claros no tema escuro. As SnackBars de sucesso, aviso e erro passam
+  por `StatusSnackBars` (`lib/widgets/common/status_snack_bar.dart`).
+- A barra superior é índigo com texto branco no tema claro e índigo escuro
+  (`primaryContainer`) no tema escuro. Os testes confirmam que o texto
+  destas combinações tem contraste de pelo menos 4,5:1 nos dois temas.
+
+**Ordenação por omissão**
+
+- O `DataProvider` começa com a ordenação das definições e volta a ela
+  sempre que o utilizador muda (entrar, sair ou trocar de conta).
+- O botão ★ do ecrã principal continua a alternar a ordem, mas só até
+  fechar a app ou terminar sessão: não muda a definição.
+- Mudar a ordenação por omissão nas definições aplica-a logo à lista.
 
 ## Dependências
 

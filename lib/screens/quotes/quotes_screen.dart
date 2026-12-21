@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 
 import '../../models/quote.dart';
 import '../../providers/quote_provider.dart';
+import '../../utils/app_theme.dart';
+import '../../widgets/common/status_snack_bar.dart';
 
 /// Lista do lote de 50 citações da ZenQuotes (guardado na cache durante 24
 /// horas).
@@ -49,12 +51,10 @@ class _QuotesScreenState extends State<QuotesScreen> {
         actions: [
           TextButton(
             onPressed: () async {
-              final messenger = ScaffoldMessenger.of(context);
+              final snackBars = StatusSnackBars.of(context);
               await Clipboard.setData(ClipboardData(text: quote.formatted));
               if (ctx.mounted) Navigator.pop(ctx);
-              messenger.showSnackBar(
-                const SnackBar(content: Text('Citação copiada.')),
-              );
+              snackBars.info('Citação copiada.');
             },
             child: const Text('Copiar'),
           ),
@@ -79,12 +79,11 @@ class _QuotesScreenState extends State<QuotesScreen> {
     final quotes = provider.batch;
     final fetchedAt = provider.batchFetchedAt;
     final error = provider.batchErrorMessage;
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
 
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.selectForNotes ? 'Escolher citação' : 'Citações'),
-        backgroundColor: Theme.of(context).primaryColor,
-        foregroundColor: Colors.white,
       ),
       body: Column(
         children: [
@@ -96,7 +95,7 @@ class _QuotesScreenState extends State<QuotesScreen> {
                   ? 'Toca numa citação para a acrescentar às notas do filme.'
                   : 'Toca numa citação para a ver. Puxa para baixo para '
                         'pedir um lote novo.',
-              style: const TextStyle(color: Colors.grey),
+              style: TextStyle(color: muted),
             ),
           ),
           if (error != null)
@@ -106,7 +105,7 @@ class _QuotesScreenState extends State<QuotesScreen> {
                 quotes.isEmpty
                     ? error
                     : '$error A mostrar as citações guardadas.',
-                style: TextStyle(color: Colors.orange.shade900),
+                style: TextStyle(color: StatusColors.of(context).warning),
               ),
             ),
           Expanded(
@@ -142,7 +141,7 @@ class _QuotesScreenState extends State<QuotesScreen> {
                     ? 'Citações: zenquotes.io'
                     : 'Citações: zenquotes.io · obtidas a '
                           '${_formatDate(fetchedAt)}',
-                style: const TextStyle(fontSize: 11, color: Colors.grey),
+                style: TextStyle(fontSize: 11, color: muted),
               ),
             ),
           ),
@@ -152,23 +151,24 @@ class _QuotesScreenState extends State<QuotesScreen> {
   }
 
   Widget _buildEmpty(QuoteProvider provider) {
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     // ListView para o RefreshIndicator também funcionar com a lista vazia.
     return ListView(
       padding: const EdgeInsets.all(32),
       children: [
         if (provider.isLoadingBatch)
-          const Text(
+          Text(
             'A carregar citações...',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.grey),
+            style: TextStyle(color: muted),
           )
         else ...[
-          const Icon(Icons.format_quote, size: 64, color: Colors.grey),
+          Icon(Icons.format_quote, size: 64, color: muted),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Ainda não há citações guardadas.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 16, color: Colors.grey),
+            style: TextStyle(fontSize: 16, color: muted),
           ),
           const SizedBox(height: 16),
           Center(

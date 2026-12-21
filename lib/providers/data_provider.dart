@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth, User;
 import 'package:flutter/material.dart';
 
 import '../models/movie.dart';
+import 'settings_provider.dart';
 import '../services/auth_service.dart';
 import '../services/firestore_service.dart';
 import '../utils/constants.dart';
@@ -27,10 +28,20 @@ enum OperationResult {
 /// Segue o `authStateChanges` do Firebase Auth: quando o utilizador muda
 /// (entrar, sair ou trocar de conta) cria um novo [FirestoreService] e novos
 /// streams, para que nunca apareçam filmes da sessão anterior.
+///
+/// Ordenação: começa com a ordenação por omissão do [SettingsProvider] e
+/// volta a ela sempre que o utilizador muda. O botão do ecrã principal
+/// ([toggleSortOrder]) só a troca até lá, sem a guardar. Mudar a ordenação
+/// por omissão nas definições também a aplica logo à lista.
 class DataProvider with ChangeNotifier {
   /// [authStateChanges] serve para os testes; por omissão usa o
-  /// `FirebaseAuth.instance`.
-  DataProvider({Stream<User?>? authStateChanges}) {
+  /// `FirebaseAuth.instance`. Sem [settings], a ordenação por omissão é a
+  /// decrescente.
+  DataProvider({Stream<User?>? authStateChanges, SettingsProvider? settings})
+    : _settings = settings,
+      _defaultSortDescending = settings?.defaultSortDescending ?? true {
+    _sortDescending = _defaultSortDescending;
+    settings?.addListener(_onSettingsChanged);
     final auth = authStateChanges == null ? FirebaseAuth.instance : null;
     // O utilizador atual é aplicado já, para o ecrã principal não ficar um
     // frame sem stream enquanto o authStateChanges não emite.
@@ -43,11 +54,13 @@ class DataProvider with ChangeNotifier {
   }
 
   late final StreamSubscription<User?> _authSubscription;
+  final SettingsProvider? _settings;
   FirestoreService? _service;
 
   bool _isLoading = false;
   String _errorMessage = '';
-  bool _sortDescending = true;
+  bool _defaultSortDescending;
+  late bool _sortDescending;
   String? _statusFilter;
   Stream<List<Movie>>? _moviesStream;
   Stream<int>? _movieCountStream;
@@ -75,6 +88,7 @@ class DataProvider with ChangeNotifier {
 
     _service = user == null ? null : FirestoreService(user.uid);
     _statusFilter = null;
+    _sortDescending = _defaultSortDescending;
     _errorMessage = '';
     _moviesStream = _createMoviesStream();
     _movieCountStream = _service?.movieCountStream();
@@ -108,6 +122,18 @@ class DataProvider with ChangeNotifier {
           print('DataProvider Erro (moviesStream): $e');
           throw e;
         });
+  }
+
+  /// A ordenação por omissão mudou nas definições: aplica-a já à lista.
+  void _onSettingsChanged() {
+    final value = _settings!.defaultSortDescending;
+    if (value == _defaultSortDescending) return;
+    _defaultSortDescending = value;
+    if (value == _sortDescending) return;
+    _sortDescending = value;
+    _moviesStream = _createMoviesStream();
+    print('DataProvider: Ordenação por omissão: descending=$value');
+    notifyListeners();
   }
 
   void toggleSortOrder() {
@@ -217,6 +243,7 @@ class DataProvider with ChangeNotifier {
   @override
   void dispose() {
     _authSubscription.cancel();
+    _settings?.removeListener(_onSettingsChanged);
     super.dispose();
   }
 }

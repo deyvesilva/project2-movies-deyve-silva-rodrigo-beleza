@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/biometric_service.dart';
 import '../../utils/error_messages.dart';
+import '../../widgets/common/status_snack_bar.dart';
 
 /// Ecrã de bloqueio: pede a biometria e só sai daqui com sucesso
 /// ([onUnlocked]) ou terminando a sessão.
@@ -57,19 +58,15 @@ class _LockScreenState extends State<LockScreen> {
 
   Future<void> _signOut() async {
     final auth = context.read<AuthProvider>();
-    final messenger = ScaffoldMessenger.of(context);
+    final snackBars = StatusSnackBars.of(context);
     // Com sucesso, o AuthGate fecha este ecrã e mostra o login.
     final result = await auth.signOut();
-    if (result != AuthResult.success) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(auth.errorMessage), backgroundColor: Colors.red),
-      );
-    }
+    if (result != AuthResult.success) snackBars.error(auth.errorMessage);
   }
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).primaryColor;
+    final scheme = Theme.of(context).colorScheme;
     final email = context.read<AuthProvider>().user?.email;
     final signingOut = context.watch<AuthProvider>().isLoading;
 
@@ -84,7 +81,7 @@ class _LockScreenState extends State<LockScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(Icons.lock, size: 72, color: primary),
+                  Icon(Icons.lock, size: 72, color: scheme.primary),
                   const SizedBox(height: 24),
                   const Text(
                     'Movie Tracker bloqueado',
@@ -104,18 +101,16 @@ class _LockScreenState extends State<LockScreen> {
                     Text(
                       _message!,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.red),
+                      style: TextStyle(color: scheme.error),
                     ),
                     const SizedBox(height: 24),
                   ],
-                  ElevatedButton.icon(
+                  FilledButton.icon(
                     onPressed: _authenticating || signingOut
                         ? null
                         : _authenticate,
-                    style: ElevatedButton.styleFrom(
+                    style: FilledButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
-                      backgroundColor: primary,
-                      foregroundColor: Colors.white,
                     ),
                     icon: const Icon(Icons.fingerprint),
                     label: Text(
@@ -129,12 +124,15 @@ class _LockScreenState extends State<LockScreen> {
                     icon: const Icon(Icons.logout),
                     label: const Text('Terminar sessão'),
                   ),
-                  const Text(
+                  Text(
                     'Ao terminar sessão, o bloqueio com biometria é desligado '
                     'neste dispositivo. Podes voltar a entrar com o email ou '
                     'com a conta Google.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, color: Colors.grey),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),

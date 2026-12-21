@@ -7,6 +7,7 @@ import '../../providers/data_provider.dart';
 import '../../providers/quote_provider.dart';
 import '../../utils/constants.dart';
 import '../../utils/validators.dart';
+import '../../widgets/common/status_snack_bar.dart';
 import '../quotes/quotes_screen.dart';
 
 class AddEditScreen extends StatefulWidget {
@@ -74,12 +75,9 @@ class _AddEditScreenState extends State<AddEditScreen> {
       text: text,
       selection: TextSelection.collapsed(offset: text.length),
     );
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Citação inserida nas notas.'),
-        duration: Duration(seconds: 2),
-      ),
-    );
+    StatusSnackBars.of(
+      context,
+    ).info('Citação inserida nas notas.', duration: const Duration(seconds: 2));
   }
 
   /// Abre o ecrã de citações em modo de escolha e insere a escolhida.
@@ -107,7 +105,7 @@ class _AddEditScreenState extends State<AddEditScreen> {
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Cancelar'),
           ),
-          ElevatedButton(
+          FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Guardar'),
           ),
@@ -126,7 +124,7 @@ class _AddEditScreenState extends State<AddEditScreen> {
 
     final provider = Provider.of<DataProvider>(context, listen: false);
     // Guardado antes do pop: a SnackBar continua visível no ecrã anterior.
-    final messenger = ScaffoldMessenger.of(context);
+    final snackBars = StatusSnackBars.of(context);
 
     final movie = Movie(
       id: widget.movie?.id ?? '',
@@ -147,40 +145,25 @@ class _AddEditScreenState extends State<AddEditScreen> {
 
     switch (result) {
       case OperationResult.success:
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              isEditing
-                  ? 'Alterações guardadas com sucesso!'
-                  : 'Filme adicionado com sucesso!',
-            ),
-            backgroundColor: Colors.green,
-          ),
+        snackBars.success(
+          isEditing
+              ? 'Alterações guardadas com sucesso!'
+              : 'Filme adicionado com sucesso!',
         );
         // Devolve o filme guardado para o ecrã de detalhes se atualizar.
         Navigator.pop(context, movie);
       case OperationResult.pending:
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              isEditing
-                  ? 'Sem ligação ao servidor. As alterações ficaram guardadas '
-                        'no dispositivo e serão sincronizadas quando houver ligação.'
-                  : 'Sem ligação ao servidor. O filme ficou guardado no '
-                        'dispositivo e será sincronizado quando houver ligação.',
-            ),
-            backgroundColor: Colors.orange.shade800,
-            duration: const Duration(seconds: 6),
-          ),
+        snackBars.warning(
+          isEditing
+              ? 'Sem ligação ao servidor. As alterações ficaram guardadas '
+                    'no dispositivo e serão sincronizadas quando houver ligação.'
+              : 'Sem ligação ao servidor. O filme ficou guardado no '
+                    'dispositivo e será sincronizado quando houver ligação.',
+          duration: const Duration(seconds: 6),
         );
         Navigator.pop(context, movie);
       case OperationResult.failure:
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(provider.errorMessage),
-            backgroundColor: Colors.red,
-          ),
-        );
+        snackBars.error(provider.errorMessage);
     }
   }
 
@@ -193,8 +176,6 @@ class _AddEditScreenState extends State<AddEditScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(isEditing ? 'Editar Filme' : 'Adicionar Filme'),
-        backgroundColor: Theme.of(context).primaryColor,
-        foregroundColor: Colors.white,
       ),
       body: isLoading
           ? const Center(child: CircularProgressIndicator())
@@ -352,12 +333,10 @@ class _AddEditScreenState extends State<AddEditScreen> {
                         ),
                         const SizedBox(width: 16),
                         Expanded(
-                          child: ElevatedButton(
+                          child: FilledButton(
                             onPressed: _saveForm,
-                            style: ElevatedButton.styleFrom(
+                            style: FilledButton.styleFrom(
                               padding: const EdgeInsets.symmetric(vertical: 16),
-                              backgroundColor: Theme.of(context).primaryColor,
-                              foregroundColor: Colors.white,
                             ),
                             child: const Text(
                               'Guardar Filme',

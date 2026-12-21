@@ -14,6 +14,7 @@ import 'screens/auth/login_screen.dart';
 import 'screens/home/home_screen.dart';
 import 'services/app_lock.dart';
 import 'services/biometric_service.dart';
+import 'utils/app_theme.dart';
 import 'utils/constants.dart' show appLockTimeout;
 
 void main() async {
@@ -21,15 +22,20 @@ void main() async {
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
+  // As definições (tema incluído) são lidas antes do primeiro frame, para a
+  // app não abrir com o tema errado e mudar logo a seguir.
+  final settings = SettingsProvider();
+  await settings.load();
+
   runApp(
     MultiProvider(
       providers: [
+        ChangeNotifierProvider.value(value: settings),
         ChangeNotifierProvider(create: (_) => AuthProvider()),
-        ChangeNotifierProvider(create: (_) => DataProvider()),
+        // Começa com a ordenação por omissão das definições.
+        ChangeNotifierProvider(create: (_) => DataProvider(settings: settings)),
         // init(): citação do dia (cache ou API) e lote de citações.
         ChangeNotifierProvider(create: (_) => QuoteProvider()..init()),
-        // load(): definições guardadas no dispositivo (bloqueio com biometria).
-        ChangeNotifierProvider(create: (_) => SettingsProvider()..load()),
         // Uma só instância: o AuthGate consulta isAuthenticating.
         Provider(create: (_) => BiometricService()),
       ],
@@ -41,16 +47,23 @@ void main() async {
 class MovieTrackerApp extends StatelessWidget {
   const MovieTrackerApp({super.key});
 
+  static final ThemeData _lightTheme = buildAppTheme(Brightness.light);
+  static final ThemeData _darkTheme = buildAppTheme(Brightness.dark);
+
   @override
   Widget build(BuildContext context) {
+    final themeMode = context.select<SettingsProvider, ThemeMode>(
+      (settings) => settings.themeMode,
+    );
+
     return MaterialApp(
       title: 'Movie Tracker',
       debugShowCheckedModeBanner: false, // Tira a fita chata de "DEBUG"
-      theme: ThemeData(
-        primarySwatch: Colors.indigo,
-        primaryColor: Colors.indigo,
-        useMaterial3: true,
-      ),
+      // ThemeMode.system segue o tema do telemóvel; a troca é animada pelo
+      // próprio MaterialApp.
+      theme: _lightTheme,
+      darkTheme: _darkTheme,
+      themeMode: themeMode,
       home: const AuthGate(),
     );
   }

@@ -7,10 +7,12 @@ import '../../utils/constants.dart';
 import '../../utils/error_messages.dart';
 import '../../widgets/specific/movie_card.dart';
 import '../../widgets/common/quote_banner.dart';
+import '../../widgets/common/status_snack_bar.dart';
 import '../form/add_edit_screen.dart';
 import '../detail/movie_detail_screen.dart';
 import '../profile/profile_screen.dart';
 import '../quotes/quotes_screen.dart';
+import '../settings/settings_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -40,7 +42,7 @@ class HomeScreen extends StatelessWidget {
     if (confirmed != true || !context.mounted) return;
 
     final provider = context.read<DataProvider>();
-    final messenger = ScaffoldMessenger.of(context);
+    final snackBars = StatusSnackBars.of(context);
     final (result, count) = await provider.markAllAsWatched();
 
     final marcados = count == 1
@@ -48,34 +50,19 @@ class HomeScreen extends StatelessWidget {
         : '$count filmes marcados como vistos';
     switch (result) {
       case OperationResult.success:
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              count == 0
-                  ? 'Todos os filmes já estavam marcados como vistos.'
-                  : '$marcados.',
-            ),
-            backgroundColor: Colors.green,
-          ),
+        snackBars.success(
+          count == 0
+              ? 'Todos os filmes já estavam marcados como vistos.'
+              : '$marcados.',
         );
       case OperationResult.pending:
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              'Sem ligação ao servidor. Alteração guardada no dispositivo '
-              '($marcados), será sincronizada quando houver ligação.',
-            ),
-            backgroundColor: Colors.orange.shade800,
-            duration: const Duration(seconds: 6),
-          ),
+        snackBars.warning(
+          'Sem ligação ao servidor. Alteração guardada no dispositivo '
+          '($marcados), será sincronizada quando houver ligação.',
+          duration: const Duration(seconds: 6),
         );
       case OperationResult.failure:
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(provider.errorMessage),
-            backgroundColor: Colors.red,
-          ),
-        );
+        snackBars.error(provider.errorMessage);
     }
   }
 
@@ -87,8 +74,6 @@ class HomeScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('My Movie Library 🎬'),
-        backgroundColor: Theme.of(context).primaryColor,
-        foregroundColor: Colors.white,
         actions: [
           // TODO: done!! - Botão para alternar ordenação por rating (Crescente / Decrescente)
           IconButton(
@@ -125,6 +110,16 @@ class HomeScreen extends StatelessWidget {
               Navigator.push(
                 context,
                 MaterialPageRoute(builder: (context) => const ProfileScreen()),
+              );
+            },
+          ),
+          IconButton(
+            tooltip: 'Definições',
+            icon: const Icon(Icons.settings),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const SettingsScreen()),
               );
             },
           ),
@@ -167,8 +162,7 @@ class HomeScreen extends StatelessWidget {
         ],
       ),
       floatingActionButton: FloatingActionButton(
-        backgroundColor: Theme.of(context).primaryColor,
-        foregroundColor: Colors.white,
+        tooltip: 'Adicionar filme',
         onPressed: () {
           Navigator.push(
             context,
@@ -205,22 +199,21 @@ class HomeScreen extends StatelessWidget {
       );
     }
 
+    // Texto secundário com contraste nos dois temas.
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+
     if (!snapshot.hasData || snapshot.data!.isEmpty) {
       return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(
-              Icons.movie_creation_outlined,
-              size: 80,
-              color: Colors.grey,
-            ),
+            Icon(Icons.movie_creation_outlined, size: 80, color: muted),
             const SizedBox(height: 16),
             Text(
               statusFilter == null
                   ? 'Nenhum filme adicionado ainda.'
                   : 'Nenhum filme no estado "$statusFilter".',
-              style: const TextStyle(fontSize: 18, color: Colors.grey),
+              style: TextStyle(fontSize: 18, color: muted),
             ),
             if (statusFilter == null) const Text('Clica no + para começares!'),
           ],
@@ -237,12 +230,12 @@ class HomeScreen extends StatelessWidget {
       itemCount: movies.length + (reachedLimit ? 1 : 0),
       itemBuilder: (context, index) {
         if (index == movies.length) {
-          return const Padding(
-            padding: EdgeInsets.only(bottom: 88, top: 4),
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 88, top: 4),
             child: Text(
               'A mostrar os primeiros $moviesQueryLimit filmes.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey),
+              style: TextStyle(color: muted),
             ),
           );
         }

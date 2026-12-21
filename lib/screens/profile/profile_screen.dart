@@ -3,11 +3,11 @@ import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
 import '../../providers/data_provider.dart';
-import '../../providers/settings_provider.dart';
-import '../../services/biometric_service.dart';
-import '../../utils/error_messages.dart';
+import '../../utils/app_theme.dart';
+import '../../widgets/common/status_snack_bar.dart';
 
-/// Dados da conta, bloqueio com biometria e opção para terminar sessão.
+/// Dados da conta e opção para terminar sessão. As definições do
+/// dispositivo (tema, ordenação, biometria) estão no ecrã de definições.
 ///
 /// Depois de terminar sessão não há navegação aqui: o StreamBuilder do
 /// main.dart fecha este ecrã e mostra o ecrã de login.
@@ -19,122 +19,41 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  /// `null` enquanto se verifica se o dispositivo tem biometria.
-  BiometricAvailability? _biometrics;
-  bool _changingLock = false;
-
   @override
   void initState() {
     super.initState();
     // Para que "Email verificado" fique certo se o link já foi aberto.
     context.read<AuthProvider>().reloadUser();
-    _checkBiometrics();
-  }
-
-  Future<void> _checkBiometrics() async {
-    final availability = await context
-        .read<BiometricService>()
-        .checkAvailability();
-    if (mounted) setState(() => _biometrics = availability);
-  }
-
-  /// Ligar pede primeiro uma autenticação com sucesso; desligar não (o
-  /// utilizador já está dentro da app).
-  Future<void> _setBiometricLock(bool enable) async {
-    final settings = context.read<SettingsProvider>();
-    if (!enable) {
-      await settings.setBiometricLockEnabled(false);
-      return;
-    }
-
-    final biometric = context.read<BiometricService>();
-    final messenger = ScaffoldMessenger.of(context);
-    setState(() => _changingLock = true);
-    final result = await biometric.authenticate(
-      'Confirma a tua identidade para ligar o bloqueio',
-    );
-    if (result == BiometricResult.success) {
-      await settings.setBiometricLockEnabled(true);
-    }
-    if (!mounted) return;
-    setState(() => _changingLock = false);
-
-    if (result == BiometricResult.inProgress) return;
-    final ok = result == BiometricResult.success;
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          ok
-              ? 'Bloqueio com biometria ligado.'
-              : 'Bloqueio não ligado. ${biometricResultMessage(result)}',
-        ),
-        backgroundColor: ok ? Colors.green : Colors.red,
-      ),
-    );
-    // Se a biometria deixou de estar disponível, o interruptor passa a
-    // explicar porquê.
-    if (result == BiometricResult.noHardware ||
-        result == BiometricResult.notEnrolled) {
-      _checkBiometrics();
-    }
-  }
-
-  Widget _biometricLockTile(SettingsProvider settings) {
-    final enabled = settings.biometricLockEnabled;
-    final availability = _biometrics;
-    final available = availability == BiometricAvailability.available;
-    // Desligar é sempre possível, mesmo que a biometria tenha sido removida
-    // do telemóvel depois de ligar a opção.
-    final canChange = !_changingLock && (available || enabled);
-
-    return SwitchListTile(
-      secondary: const Icon(Icons.fingerprint),
-      title: const Text('Bloquear a app com biometria'),
-      subtitle: Text(
-        availability == null
-            ? 'A verificar a biometria do dispositivo...'
-            : biometricAvailabilityMessage(availability),
-      ),
-      value: enabled,
-      onChanged: canChange ? _setBiometricLock : null,
-    );
   }
 
   Future<void> _signOut() async {
     final auth = context.read<AuthProvider>();
-    final messenger = ScaffoldMessenger.of(context);
+    final snackBars = StatusSnackBars.of(context);
     final result = await auth.signOut();
-    if (result != AuthResult.success) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(auth.errorMessage), backgroundColor: Colors.red),
-      );
-    }
+    if (result != AuthResult.success) snackBars.error(auth.errorMessage);
   }
 
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     final user = auth.user;
-    final primary = Theme.of(context).primaryColor;
+    final scheme = Theme.of(context).colorScheme;
+    final status = StatusColors.of(context);
 
     final email = user?.email;
     final verified = user?.emailVerified ?? false;
     final movieCountStream = context.watch<DataProvider>().movieCountStream;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Perfil'),
-        backgroundColor: primary,
-        foregroundColor: Colors.white,
-      ),
+      appBar: AppBar(title: const Text('Perfil')),
       body: ListView(
         padding: const EdgeInsets.all(16.0),
         children: [
           Center(
             child: CircleAvatar(
               radius: 40,
-              backgroundColor: primary,
-              child: const Icon(Icons.person, size: 48, color: Colors.white),
+              backgroundColor: scheme.primary,
+              child: Icon(Icons.person, size: 48, color: scheme.onPrimary),
             ),
           ),
           const SizedBox(height: 24),
@@ -151,7 +70,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ListTile(
                   leading: Icon(
                     verified ? Icons.verified : Icons.mark_email_unread,
-                    color: verified ? Colors.green : Colors.orange,
+                    color: verified ? status.success : status.warning,
                   ),
                   title: const Text('Email verificado'),
                   subtitle: Text(
@@ -183,18 +102,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 16),
-          Card(
-            elevation: 3,
-            child: _biometricLockTile(context.watch<SettingsProvider>()),
-          ),
           const SizedBox(height: 32),
-          ElevatedButton.icon(
+          FilledButton.icon(
             onPressed: auth.isLoading ? null : _signOut,
-            style: ElevatedButton.styleFrom(
+            style: FilledButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 16),
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
+              backgroundColor: scheme.error,
+              foregroundColor: scheme.onError,
             ),
             icon: const Icon(Icons.logout),
             label: const Text(

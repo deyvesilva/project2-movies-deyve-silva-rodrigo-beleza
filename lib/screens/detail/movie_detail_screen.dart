@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/movie.dart';
 import '../../providers/data_provider.dart';
+import '../../widgets/common/status_snack_bar.dart';
 import '../form/add_edit_screen.dart';
 
 class MovieDetailScreen extends StatefulWidget {
@@ -43,10 +44,10 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Cancelar'),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
             ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Apagar'),
@@ -58,7 +59,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     if (confirmed != true || !mounted) return;
 
     final provider = Provider.of<DataProvider>(context, listen: false);
-    final messenger = ScaffoldMessenger.of(context);
+    final snackBars = StatusSnackBars.of(context);
     final result = await provider.deleteMovie(movie.id);
 
     if (!mounted) return;
@@ -66,40 +67,27 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     switch (result) {
       case OperationResult.success:
         Navigator.pop(context);
-        messenger.showSnackBar(
-          const SnackBar(content: Text('Filme apagado com sucesso!')),
-        );
+        snackBars.info('Filme apagado com sucesso!');
       case OperationResult.pending:
         Navigator.pop(context);
-        messenger.showSnackBar(
-          SnackBar(
-            content: const Text(
-              'Sem ligação ao servidor. O filme foi apagado no dispositivo e '
-              'a alteração será sincronizada quando houver ligação.',
-            ),
-            backgroundColor: Colors.orange.shade800,
-            duration: const Duration(seconds: 6),
-          ),
+        snackBars.warning(
+          'Sem ligação ao servidor. O filme foi apagado no dispositivo e '
+          'a alteração será sincronizada quando houver ligação.',
+          duration: const Duration(seconds: 6),
         );
       case OperationResult.failure:
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(provider.errorMessage),
-            backgroundColor: Colors.red,
-          ),
-        );
+        snackBars.error(provider.errorMessage);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final isLoading = context.watch<DataProvider>().isLoading;
+    final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Detalhes do Filme'),
-        backgroundColor: Theme.of(context).primaryColor,
-        foregroundColor: Colors.white,
         actions: [
           IconButton(
             tooltip: 'Editar',
@@ -129,7 +117,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                   child: Icon(
                     Icons.movie_filter,
                     size: 80,
-                    color: Theme.of(context).primaryColor,
+                    color: scheme.primary,
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -156,10 +144,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'Avaliação',
-                      style: TextStyle(fontSize: 16, color: Colors.grey),
-                    ),
+                    Text('Avaliação', style: _labelStyle(context)),
                     Row(
                       children: [
                         const Icon(Icons.star, color: Colors.amber),
@@ -179,18 +164,15 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                 if (movie.notes.isNotEmpty) ...[
                   const Divider(),
                   const SizedBox(height: 8),
-                  const Text(
-                    'Notas Pessoais',
-                    style: TextStyle(fontSize: 16, color: Colors.grey),
-                  ),
+                  Text('Notas Pessoais', style: _labelStyle(context)),
                   const SizedBox(height: 8),
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade100,
+                      color: scheme.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.grey.shade300),
+                      border: Border.all(color: scheme.outlineVariant),
                     ),
                     child: Text(
                       movie.notes,
@@ -209,19 +191,20 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     );
   }
 
+  /// Estilo dos rótulos (Título, Realizador...): texto secundário com
+  /// contraste nos dois temas.
+  TextStyle _labelStyle(BuildContext context) => TextStyle(
+    fontSize: 16,
+    color: Theme.of(context).colorScheme.onSurfaceVariant,
+  );
+
   Widget _buildDetailRow(String label, String value, {bool isTitle = false}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8.0),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            flex: 2,
-            child: Text(
-              label,
-              style: const TextStyle(fontSize: 16, color: Colors.grey),
-            ),
-          ),
+          Expanded(flex: 2, child: Text(label, style: _labelStyle(context))),
           Expanded(
             flex: 3,
             child: Text(
