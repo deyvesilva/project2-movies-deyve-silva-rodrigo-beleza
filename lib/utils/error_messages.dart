@@ -5,6 +5,8 @@ import 'package:google_sign_in/google_sign_in.dart'
 
 import '../services/api_service.dart' show QuoteApiErrorType, QuoteApiException;
 import '../services/biometric_service.dart';
+import '../services/poster_picker_service.dart' show PosterPickError;
+import '../services/storage_service.dart' show PosterUploadError;
 import 'constants.dart';
 
 /// Converte um erro (normalmente uma [FirebaseException]) numa mensagem
@@ -174,5 +176,47 @@ String biometricResultMessage(BiometricResult result) {
       return 'Já está a decorrer uma autenticação.';
     case BiometricResult.error:
       return 'Não foi possível usar a biometria. Tenta novamente.';
+  }
+}
+
+/// Mensagem quando não foi possível obter o poster da câmara ou da galeria.
+String posterPickErrorMessage(PosterPickError error) {
+  switch (error) {
+    case PosterPickError.cancelled:
+      return 'Nenhuma imagem escolhida.';
+    case PosterPickError.cameraUnavailable:
+      return 'Este dispositivo não tem uma câmara disponível. Escolhe uma '
+          'imagem da galeria.';
+    case PosterPickError.cameraPermissionDenied:
+      return 'Sem permissão para usar a câmara. Autoriza a câmara nas '
+          'definições do telemóvel (Apps → movie_tracker_app → Permissões) '
+          'ou escolhe uma imagem da galeria.';
+    case PosterPickError.galleryPermissionDenied:
+      return 'Sem permissão para ver as fotos. Autoriza o acesso às fotos nas '
+          'definições do telemóvel.';
+    case PosterPickError.invalidImage:
+      return 'Não foi possível abrir esta imagem. Experimenta outra foto '
+          '(JPEG, PNG ou WebP).';
+    case PosterPickError.alreadyActive:
+      return 'A câmara ou a galeria já estão abertas.';
+    case PosterPickError.unknown:
+      return 'Não foi possível obter a imagem. Tenta novamente.';
+  }
+}
+
+/// Mensagem quando o upload do poster para o Storage falhou.
+String posterUploadErrorMessage(PosterUploadError error) {
+  switch (error) {
+    case PosterUploadError.noConnection:
+      return 'Sem ligação à Internet: o poster só pode ser enviado com rede.';
+    case PosterUploadError.unauthorized:
+      return 'O servidor recusou o poster. Volta a entrar na conta e tenta '
+          'novamente.';
+    case PosterUploadError.quotaExceeded:
+      return 'Não há espaço disponível para guardar o poster.';
+    case PosterUploadError.canceled:
+      return 'O envio do poster foi cancelado.';
+    case PosterUploadError.unknown:
+      return 'Não foi possível enviar o poster. Tenta novamente.';
   }
 }

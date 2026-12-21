@@ -9,6 +9,8 @@ Para usar a app é preciso iniciar sessão com **Firebase Authentication**
 protegida por regras de segurança: ninguém vê os filmes de outra conta. A API
 pública **ZenQuotes** mostra a citação do dia no ecrã principal e permite
 inserir citações nas notas dos filmes (ver [API externa](#api-externa-zenquotes)).
+Cada filme pode ter um poster, tirado com a câmara ou escolhido da galeria e
+guardado no **Firebase Storage** (ver [Posters](#posters-firebase-storage)).
 
 ## Ecrãs
 
@@ -20,8 +22,8 @@ inserir citações nas notas dos filmes (ver [API externa](#api-externa-zenquote
 | Perfil | `lib/screens/profile/profile_screen.dart` | Só os dados da conta: email, se o email está verificado, fornecedor de login (Google ou email e password), número de filmes guardados e botão **Terminar sessão**. Abre-se pelo ícone de perfil no ecrã principal. |
 | Definições | `lib/screens/settings/settings_screen.dart` | **Tema** (Sistema, Claro, Escuro), **Ordenação por omissão** da lista (decrescente ou crescente) e interruptor **Bloquear a app com biometria**. Abre-se pelo ícone ⚙ no ecrã principal. Ver [Definições e modo escuro](#definições-e-modo-escuro). |
 | Biblioteca (principal) | `lib/screens/home/home_screen.dart` | Citação do dia da ZenQuotes (com os botões **Nova citação** ↻ e **Ver citações** ❝), filtro por estado (Todos, Quero ver, A ver, Visto), lista de filmes ordenada pela avaliação, botão para alternar a ordenação (crescente/decrescente), ação **Marcar todos como vistos** (✓✓), acesso ao perfil e às definições e botão **+** para adicionar um filme. |
-| Detalhes do filme | `lib/screens/detail/movie_detail_screen.dart` | Mostra todos os dados do filme, com botões para editar e para apagar (com diálogo de confirmação). |
-| Adicionar / Editar filme | `lib/screens/form/add_edit_screen.dart` | Formulário com título, realizador, género, duração, estado de visualização, avaliação (0 a 5 estrelas) e notas pessoais. Por baixo das notas, **Inserir citação nas notas** acrescenta a citação mostrada no ecrã principal e **Escolher outra** abre o ecrã de citações. Tem botões **Guardar Filme** e **Cancelar**. |
+| Detalhes do filme | `lib/screens/detail/movie_detail_screen.dart` | Mostra o poster (ou o ícone por omissão) e todos os dados do filme, com botões para editar e para apagar (com diálogo de confirmação). |
+| Adicionar / Editar filme | `lib/screens/form/add_edit_screen.dart` | Poster no topo, com pré-visualização, **Escolher poster** / **Trocar poster** (**Tirar foto** ou **Escolher da galeria**) e **Remover poster**. Formulário com título, realizador, género, duração, estado de visualização, avaliação (0 a 5 estrelas) e notas pessoais. Por baixo das notas, **Inserir citação nas notas** acrescenta a citação mostrada no ecrã principal e **Escolher outra** abre o ecrã de citações. Tem botões **Guardar Filme** e **Cancelar**. |
 | Citações | `lib/screens/quotes/quotes_screen.dart` | Lista do lote de 50 citações (guardado durante 24 horas), com "puxar para atualizar". Aberto pelo formulário, um toque acrescenta a citação às notas do filme; aberto pelo ecrã principal, mostra-a num diálogo com a opção **Copiar**. |
 
 ## Funcionalidades
@@ -62,6 +64,10 @@ inserir citações nas notas dos filmes (ver [API externa](#api-externa-zenquote
   - a duração é opcional mas, se for preenchida, tem de ser um número inteiro positivo.
 - **Confirmações**: diálogo antes de guardar uma edição e antes de apagar um filme.
 - **Mensagens de resultado**: aviso de sucesso ao criar, editar e apagar.
+- **Posters (Firebase Storage)**: foto da câmara ou imagem da galeria,
+  comprimida (1024 px, JPEG 80) e enviada com barra de progresso. Aparece no
+  cartão da lista e nos detalhes. Os ficheiros que deixam de ser usados são
+  apagados. Ver [Posters](#posters-firebase-storage).
 - **Funcionamento sem rede**: as escritas no Firestore têm um tempo limite
   (8 segundos). Se o servidor não responder, a alteração fica guardada no
   dispositivo e a app avisa que será sincronizada quando houver ligação.
@@ -117,10 +123,12 @@ lib/
 │   ├── app_lock.dart                 # Quando bloquear (arranque e regresso do segundo plano), com relógio injetável
 │   ├── auth_service.dart             # Firebase Auth e Google Sign-In
 │   ├── biometric_service.dart        # local_auth: disponibilidade e pedido de biometria
-│   ├── firestore_service.dart        # users/{uid} e users/{uid}/movies: consultas, batches e transaction
+│   ├── firestore_service.dart        # users/{uid} e users/{uid}/movies: consultas, batches, transaction e ID do filme novo
 │   ├── api_service.dart              # Pedidos à ZenQuotes (random, today, quotes) e QuoteApiException
+│   ├── poster_picker_service.dart    # image_picker (câmara/galeria), compressão com o package image e erros
 │   ├── quote_cache.dart              # Cache das citações (shared_preferences) e regras de validade
-│   └── rate_limiter.dart             # Limite de 5 pedidos por 30 segundos no cliente
+│   ├── rate_limiter.dart             # Limite de 5 pedidos por 30 segundos no cliente
+│   └── storage_service.dart          # Firebase Storage: upload com progresso, apagar, caminho dos posters e PosterCleanup
 ├── utils/
 │   ├── app_theme.dart                # Temas claro e escuro (ColorScheme.fromSeed) e cores de sucesso/aviso (StatusColors)
 │   ├── constants.dart                # Géneros, estados, tempos limite (incl. bloqueio), password e limites do Firestore e da ZenQuotes
@@ -131,11 +139,13 @@ lib/
     │   ├── quote_banner.dart         # Faixa com a citação e os botões "Nova citação" e "Ver citações"
     │   └── status_snack_bar.dart     # SnackBars de sucesso, aviso e erro com as cores do tema
     └── specific/
-        └── movie_card.dart           # Cartão de um filme na lista
+        ├── movie_card.dart           # Cartão de um filme na lista (com o poster)
+        └── movie_poster.dart         # Poster 2:3: imagem, a carregar, erro ou ícone por omissão
 test/
 ├── auth_error_messages_test.dart     # Mensagens dos erros de autenticação
 ├── biometric_lock_test.dart          # Quando bloquear e BiometricService (sem hardware)
 ├── data_layer_test.dart              # Divisão em batches, erros do Firestore e DataProvider sem sessão
+├── poster_test.dart                  # Caminho do poster, o que apagar, Movie com e sem poster, compressão e erros
 ├── quote_api_test.dart               # Respostas da ZenQuotes, limite de pedidos, cache e QuoteProvider
 ├── fixtures/
 │   └── zenquotes_quotes.json         # Resposta real de /api/quotes (50 citações)
@@ -203,8 +213,17 @@ Cada filme tem os seguintes campos:
 | `status` | string | `Quero ver`, `A ver` ou `Visto` |
 | `rating` | number | Avaliação de 0.0 a 5.0 |
 | `notes` | string | Notas pessoais |
+| `posterUrl` | string (opcional) | Link de download do poster no Storage |
+| `posterPath` | string (opcional) | Caminho do poster no Storage (`users/{uid}/posters/{movieId}_{n}.jpg`), usado para o apagar |
 
-O ID do filme é o ID do documento no Firestore.
+O ID do filme é o ID do documento no Firestore. É gerado na app antes de
+gravar (`FirestoreService.newMovieId`), para o poster poder ser enviado com
+esse ID no nome antes de o filme existir.
+
+Os filmes sem poster (incluindo os antigos, de antes desta versão) não têm
+os campos `posterUrl` e `posterPath`: `Movie.fromFirestore` lê-os como
+`null` e `toFirestore` não os escreve. Ao remover o poster numa edição, os
+dois campos são apagados (`FieldValue.delete`).
 
 ### Consultas e índices
 
@@ -236,6 +255,8 @@ As regras estão em `firebase_rules/` e o `firebase.json` aponta para elas
   `users/{uid}/movies/{movieId}`;
 - ao criar ou editar um filme, `title` tem de ser texto não vazio (sem
   contar espaços) e `rating` um número entre 0 e 5;
+- `posterUrl` e `posterPath` são opcionais, mas, se existirem, têm de ser
+  texto (função `isOptionalString`);
 - tudo o resto é negado, incluindo a antiga coleção `movies` e qualquer
   pedido sem sessão iniciada.
 
@@ -245,8 +266,11 @@ validação.
 
 **Storage** (`firebase_rules/storage.rules`), para as imagens:
 
-- só o dono lê, cria, altera e apaga ficheiros em `users/{uid}/**`;
-- só são aceites imagens (`contentType` `image/*`) com no máximo 5 MB.
+- só o dono lê, cria, altera e apaga ficheiros em `users/{uid}/**` (os
+  posters ficam em `users/{uid}/posters/`);
+- só são aceites imagens (`contentType` `image/*`) com no máximo 5 MB. A app
+  envia os posters como `image/jpeg`, já comprimidos (normalmente bem abaixo
+  de 1 MB).
 
 ## Configuração do Firebase
 
@@ -278,7 +302,7 @@ Na consola do Firebase estão ativos os fornecedores **Email/Password** e
 Para usar outro projeto Firebase:
 
 1. Criar um projeto na [consola do Firebase](https://console.firebase.google.com/)
-   e ativar o **Cloud Firestore**.
+   e ativar o **Cloud Firestore** e o **Storage**.
 2. Instalar as ferramentas e voltar a gerar a configuração:
    ```bash
    dart pub global activate flutterfire_cli
@@ -560,9 +584,110 @@ omissão).
   fechar a app ou terminar sessão: não muda a definição.
 - Mudar a ordenação por omissão nas definições aplica-a logo à lista.
 
+## Posters (Firebase Storage)
+
+Cada filme pode ter um poster, guardado no Firebase Storage (bucket
+`movie-library-p2.firebasestorage.app`).
+
+**Escolher o poster** (formulário de adicionar e editar)
+
+- **Escolher poster** (ou **Trocar poster**) abre um menu com **Tirar foto**
+  (câmara) e **Escolher da galeria** (`image_picker`). **Remover poster**
+  tira o poster ao filme.
+- A imagem é comprimida logo ao escolher, fora da thread da interface
+  (`Isolate.run`): no máximo **1024 px no lado maior**, **JPEG com qualidade
+  80**, com a orientação da foto aplicada (`compressPosterImage`, em
+  `lib/services/poster_picker_service.dart`). O `image_picker` já reduz a foto
+  a 2048 px, para a compressão ser mais rápida.
+- A pré-visualização mostra o poster novo. Só é enviado ao carregar em
+  **Guardar Filme**.
+
+**Compressão: package `image`**. É Dart puro: não tem código nativo, por
+isso funciona com qualquer versão do Flutter sem configuração Android e dá
+para testar sem telemóvel (`test/poster_test.dart`). O custo é ser mais lento
+do que uma biblioteca nativa (como o `flutter_image_compress`). Isso é
+compensado por correr num isolate e pela redução prévia do `image_picker`.
+
+**Guardar** (`DataProvider.saveMovie`)
+
+1. Um filme novo recebe logo o ID do Firestore (`FirestoreService.newMovieId`,
+   sem gravar nada). O `addMovie` usa esse ID.
+2. O poster é enviado para `users/{uid}/posters/{movieId}_{n}.jpg`, em que
+   `n` é o instante do upload em milissegundos. A barra de progresso segue
+   os `snapshotEvents` do upload ("A enviar o poster... 45%").
+3. O filme é gravado no Firestore com `posterUrl` (link de download) e
+   `posterPath`.
+
+Cada upload tem um nome novo (`_{n}`) para nunca escrever por cima do poster
+antigo. Assim, o antigo só é apagado depois de o filme estar gravado com o
+novo, e, se gravar falhar, o filme continua com o poster antigo intacto. Com
+um nome fixo, o upload substituía o ficheiro e o link antigo deixava de
+funcionar.
+
+**Ficheiros órfãos** (`PosterCleanup`, em `lib/services/storage_service.dart`)
+
+| Situação | O que é apagado no Storage |
+|----------|----------------------------|
+| Apagar um filme | O poster dele, depois de o filme ser apagado |
+| Trocar o poster | O antigo, só depois de o filme ficar gravado com o novo |
+| Remover o poster | O antigo, depois de gravar o filme sem poster |
+| Upload correu bem, mas gravar no Firestore falhou | O poster acabado de enviar (o filme fica como estava) |
+| Upload correu bem, mas não foi possível obter o link | O ficheiro enviado |
+
+Estas limpezas correm em segundo plano. Uma falha a apagar (por exemplo, sem
+rede) fica registada no log e **nunca** impede a operação principal. Só são
+apagados ficheiros dentro de `users/{uid}/posters/` (`isPosterPathOf`).
+
+**Sem rede e outros erros**
+
+- Antes do upload, a app confirma se o Storage está acessível. Sem rede, o
+  Storage desiste ao fim de 30 segundos (`storageRetryTime`), em vez dos 10
+  minutos por omissão.
+- Se o upload falhar, nada é gravado e aparece o diálogo **Poster não
+  enviado**, com a razão ("Sem ligação à Internet: o poster só pode ser
+  enviado com rede."). A opção **Guardar sem o poster** grava o filme sem o
+  poster novo (numa edição, fica o que já tinha) e avisa que pode ser
+  acrescentado mais tarde. **Voltar** mantém o formulário com o poster
+  escolhido, para tentar de novo.
+- Há mensagens em português para: permissão da câmara ou das fotos recusada,
+  dispositivo sem câmara, câmara ou galeria fechada sem escolher nada, imagem
+  que não se consegue abrir, upload recusado pelo servidor e falta de espaço.
+- Ao carregar um poster (lista e detalhes) aparece um indicador. Se falhar
+  (sem rede ou ficheiro apagado), aparece um ícone de imagem partida e, nos
+  detalhes, "Não foi possível carregar o poster.". Os filmes sem poster
+  mostram o ícone por omissão (na lista, com a cor do estado).
+
+**Câmara e bloqueio com biometria**: o tempo com a câmara ou a galeria
+abertas não conta para o bloqueio de 30 segundos
+(`PosterPickerService.isPicking`, consultado pelo `AuthGate`).
+
+**Configuração nativa** (pedida pela documentação das versões instaladas:
+`image_picker` 1.2.4, `image_picker_android` 0.8.13+25, `firebase_storage`
+14.2.0):
+
+- **Android**: não é preciso nada. O `image_picker` usa as intents da câmara
+  e da galeria (Photo Picker no Android 13+), sem permissões no manifesto. O
+  `minSdk` 24 pedido pelo `image_picker_android` e pelo `firebase_storage` é
+  o valor por omissão do Flutter 3.47. Para o caso de o Android fechar a app
+  enquanto a câmara está aberta, o formulário chama `retrieveLostData()` ao
+  abrir e recupera a foto.
+- **iOS** (a app não está configurada para iOS, mas fica preparada):
+  `NSCameraUsageDescription` e `NSPhotoLibraryUsageDescription` em
+  `ios/Runner/Info.plist`.
+
+**Limitações**
+
+- Sem rede, um poster removido ou de um filme apagado não é apagado do
+  Storage (fica registado no log) e fica órfão.
+- Os posters não ficam em cache no disco: sem rede, os que ainda não foram
+  vistos nesta sessão aparecem com o ícone de erro.
+- Um poster novo só pode ser enviado com rede (o Storage, ao contrário do
+  Firestore, não guarda uploads para mais tarde).
+
 ## Dependências
 
 `firebase_core`, `cloud_firestore`, `firebase_auth`, `google_sign_in`, `provider`,
 `http`, `shared_preferences` (cache das citações e definições), `local_auth` e
 `local_auth_android` (biometria; o segundo só para os textos do diálogo em
-português) e `cupertino_icons`.
+português), `firebase_storage` (posters), `image_picker` (câmara e galeria),
+`image` (compressão dos posters) e `cupertino_icons`.

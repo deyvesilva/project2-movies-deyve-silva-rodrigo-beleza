@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth, User;
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import '../models/movie.dart';
 import 'settings_provider.dart';
 import '../services/auth_service.dart';
 import '../services/firestore_service.dart';
+import '../services/storage_service.dart';
 import '../utils/constants.dart';
 import '../utils/error_messages.dart';
 
@@ -21,6 +23,34 @@ enum OperationResult {
 
   /// A operação falhou (ver [DataProvider.errorMessage]).
   failure,
+}
+
+/// O que fazer ao poster ao guardar um filme.
+class PosterEdit {
+  /// Fica como está (sem poster, ou com o que já tinha).
+  const PosterEdit.keep() : newImage = null, remove = false;
+
+  /// Troca pelo poster [newImage] (JPEG já comprimido).
+  const PosterEdit.replace(Uint8List this.newImage) : remove = false;
+
+  /// Tira o poster ao filme.
+  const PosterEdit.remove() : newImage = null, remove = true;
+
+  final Uint8List? newImage;
+  final bool remove;
+}
+
+/// Resultado de [DataProvider.saveMovie].
+class SaveMovieResult {
+  const SaveMovieResult(this.result, {this.movie, this.posterError});
+
+  final OperationResult result;
+
+  /// O filme guardado (com ID e poster), em caso de sucesso ou pendente.
+  final Movie? movie;
+
+  /// O upload do poster falhou e o filme não foi guardado.
+  final PosterUploadError? posterError;
 }
 
 /// Filmes do utilizador com sessão iniciada.
@@ -56,6 +86,8 @@ class DataProvider with ChangeNotifier {
   late final StreamSubscription<User?> _authSubscription;
   final SettingsProvider? _settings;
   FirestoreService? _service;
+  StorageService? _storage;
+  double? _posterUploadProgress;
 
   bool _isLoading = false;
   String _errorMessage = '';
@@ -68,6 +100,11 @@ class DataProvider with ChangeNotifier {
   bool get isLoading => _isLoading;
   String get errorMessage => _errorMessage;
   bool get sortDescending => _sortDescending;
+
+  /// Progresso do upload do poster (0 a 1), ou `null` se não houver nenhum
+  /// upload em curso.
+  double? get posterUploadProgress => _posterUploadProgress;
+  bool get isUploadingPoster => _posterUploadProgress != null;
 
   /// UID do utilizador cujos filmes estão carregados (`null` sem sessão).
   String? get uid => _service?.uid;
@@ -87,6 +124,8 @@ class DataProvider with ChangeNotifier {
     print('DataProvider: Utilizador alterado para uid=${user?.uid}.');
 
     _service = user == null ? null : FirestoreService(user.uid);
+    _storage = user == null ? null : StorageService(user.uid);
+    _posterUploadProgress = null;
     _statusFilter = null;
     _sortDescending = _defaultSortDescending;
     _errorMessage = '';
@@ -197,28 +236,114 @@ class DataProvider with ChangeNotifier {
     }
   }
 
-  Future<OperationResult> addMovie(Movie movie) {
-    return _write(
-      'addMovie "${movie.title}"',
-      'adicionar o filme',
-      (service) => service.addMovie(movie),
+  /// Adiciona (sem [Movie.id]) ou atualiza [movie] e aplica [poster].
+  ///
+  /// 1. Um filme novo recebe já o ID (`newMovieId`), para o poster poder ir
+  ///    para `users/{uid}/posters/{movieId}_{n}.jpg` antes de o gravar.
+  /// 2. Com um poster novo, faz primeiro o upload (progresso em
+  ///    [posterUploadProgress]). Se falhar, não grava nada e devolve
+  ///    [SaveMovieResult.posterError]: o ecrã pode propor guardar sem poster.
+  /// 3. Grava o filme no Firestore.
+  /// 4. Limpa o Storage ([PosterCleanup]): se gravar falhou, apaga o poster
+  ///    acabado de enviar; se correu bem (ou ficou pendente), apaga o antigo
+  ///    trocado ou removido. Estas limpezas correm em segundo plano e uma
+  ///    falha só fica registada: nunca desfaz a gravação.
+  Future<SaveMovieResult> saveMovie(
+    Movie movie, {
+    PosterEdit poster = const PosterEdit.keep(),
+  }) async {
+    final isNew = movie.id.isEmpty;
+    final acao = isNew ? 'adicionar o filme' : 'atualizar o filme';
+    final firestore = _service;
+    final storage = _storage;
+    if (firestore == null || storage == null) {
+      _setError('Inicia sessão para $acao.');
+      return const SaveMovieResult(OperationResult.failure);
+    }
+
+    var toSave = isNew ? movie.copyWith(id: firestore.newMovieId()) : movie;
+    StoredPoster? uploaded;
+
+    final image = poster.newImage;
+    if (image != null) {
+      _errorMessage = '';
+      _setUploadProgress(0);
+      try {
+        uploaded = await storage.uploadPoster(
+          movieId: toSave.id,
+          jpegBytes: image,
+          onProgress: _setUploadProgress,
+        );
+      } on PosterUploadException catch (e) {
+        _errorMessage = posterUploadErrorMessage(e.error);
+        _setUploadProgress(null);
+        return SaveMovieResult(OperationResult.failure, posterError: e.error);
+      }
+      _setUploadProgress(null);
+      toSave = toSave.copyWith(
+        posterUrl: uploaded.url,
+        posterPath: uploaded.path,
+      );
+    } else if (poster.remove) {
+      toSave = toSave.copyWith(removePoster: true);
+    }
+
+    final saved = toSave;
+    final result = await _write(
+      isNew ? 'addMovie "${saved.title}"' : 'updateMovie ID=${saved.id}',
+      acao,
+      (service) => isNew ? service.addMovie(saved) : service.updateMovie(saved),
     );
+
+    final toDelete = result == OperationResult.failure
+        ? PosterCleanup.afterFailedSave(
+            uid: storage.uid,
+            newPath: uploaded?.path,
+          )
+        : PosterCleanup.afterSave(
+            uid: storage.uid,
+            oldPath: movie.posterPath,
+            newPath: uploaded?.path,
+            removed: poster.remove,
+          );
+    _deletePostersInBackground(storage, toDelete);
+
+    return result == OperationResult.failure
+        ? const SaveMovieResult(OperationResult.failure)
+        : SaveMovieResult(result, movie: saved);
   }
 
-  Future<OperationResult> updateMovie(Movie movie) {
-    return _write(
-      'updateMovie ID=${movie.id}',
-      'atualizar o filme',
-      (service) => service.updateMovie(movie),
-    );
-  }
-
-  Future<OperationResult> deleteMovie(String id) {
-    return _write(
-      'deleteMovie ID=$id',
+  /// Apaga o filme e, depois, o poster dele no Storage (em segundo plano:
+  /// uma falha a apagar o ficheiro fica registada e não muda o resultado).
+  Future<OperationResult> deleteMovie(Movie movie) async {
+    final storage = _storage;
+    final result = await _write(
+      'deleteMovie ID=${movie.id}',
       'apagar o filme',
-      (service) => service.deleteMovie(id),
+      (service) => service.deleteMovie(movie.id),
     );
+    if (result != OperationResult.failure && storage != null) {
+      _deletePostersInBackground(
+        storage,
+        PosterCleanup.afterDelete(
+          uid: storage.uid,
+          posterPath: movie.posterPath,
+        ),
+      );
+    }
+    return result;
+  }
+
+  void _deletePostersInBackground(StorageService storage, List<String> paths) {
+    for (final path in paths) {
+      // deletePoster nunca lança: regista a falha e segue.
+      unawaited(storage.deletePoster(path));
+    }
+  }
+
+  void _setUploadProgress(double? value) {
+    _posterUploadProgress = value;
+    notifyListeners();
   }
 
   /// Marca todos os filmes como "Visto" (batch write). Devolve o resultado e

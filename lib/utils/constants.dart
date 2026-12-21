@@ -78,3 +78,23 @@ const int firestoreBatchLimit = 500;
 /// Tempo em segundo plano a partir do qual a app volta a pedir a biometria
 /// (só conta se for mais do que este valor).
 const Duration appLockTimeout = Duration(seconds: 30);
+
+// Posters (Firebase Storage)
+
+/// Lado maior do poster depois de comprimido, em píxeis.
+const int posterMaxDimension = 1024;
+
+/// Qualidade JPEG do poster comprimido (0 a 100).
+const int posterJpegQuality = 80;
+
+/// Lado maior pedido ao `image_picker`. O Android reduz a foto logo ao
+/// escolher (e converte formatos como HEIC para JPEG), para a compressão
+/// final ([posterMaxDimension]) ser mais rápida.
+const double posterPickMaxDimension = 2048;
+
+/// Tempo máximo para confirmar que há ligação ao Storage antes do upload.
+const Duration storageConnectionCheckTimeout = Duration(seconds: 5);
+
+/// Durante quanto tempo o Storage volta a tentar um upload ou outra operação
+/// sem rede antes de desistir (por omissão são 10 minutos e 2 minutos).
+const Duration storageRetryTime = Duration(seconds: 30);

@@ -14,6 +14,7 @@ import 'screens/auth/login_screen.dart';
 import 'screens/home/home_screen.dart';
 import 'services/app_lock.dart';
 import 'services/biometric_service.dart';
+import 'services/poster_picker_service.dart';
 import 'utils/app_theme.dart';
 import 'utils/constants.dart' show appLockTimeout;
 
@@ -38,6 +39,8 @@ void main() async {
         ChangeNotifierProvider(create: (_) => QuoteProvider()..init()),
         // Uma só instância: o AuthGate consulta isAuthenticating.
         Provider(create: (_) => BiometricService()),
+        // Uma só instância: o AuthGate consulta isPicking.
+        Provider(create: (_) => PosterPickerService()),
       ],
       child: const MovieTrackerApp(),
     ),
@@ -117,12 +120,14 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
     switch (state) {
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
-        // O diálogo de biometria pode pôr a app em segundo plano: esse
-        // tempo não conta. Sem sessão também não há nada a bloquear.
+        // O diálogo de biometria e a câmara/galeria do poster põem a app em
+        // segundo plano: esse tempo não conta. Sem sessão também não há nada
+        // a bloquear.
         _appLock.wentToBackground(
           ignore:
               _currentUid == null ||
-              context.read<BiometricService>().isAuthenticating,
+              context.read<BiometricService>().isAuthenticating ||
+              context.read<PosterPickerService>().isPicking,
         );
       case AppLifecycleState.resumed:
         final locked = _appLock.cameToForeground(

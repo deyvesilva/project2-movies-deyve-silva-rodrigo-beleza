@@ -4,7 +4,8 @@ rules_version = '2';
 //
 // Cada utilizador só lê e escreve os seus dados:
 //   users/{uid}                  email, fornecedor, createdAt, movieCount
-//   users/{uid}/movies/{movieId} filmes (título não vazio, avaliação 0 a 5)
+//   users/{uid}/movies/{movieId} filmes (título não vazio, avaliação 0 a 5,
+//                                posterUrl e posterPath opcionais, em texto)
 // Tudo o resto, incluindo a antiga coleção "movies", fica bloqueado.
 //
 // Não se usa "users/{uid}/{document=**}": as regras somam-se, e um
@@ -16,12 +17,20 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == userId;
     }
 
+    // posterUrl e posterPath são opcionais (os filmes antigos não os têm),
+    // mas, se existirem, têm de ser texto.
+    function isOptionalString(data, field) {
+      return !(field in data) || data[field] is string;
+    }
+
     function isValidMovie(movie) {
       return movie.title is string
         && movie.title.trim().size() > 0
         && movie.rating is number
         && movie.rating >= 0
-        && movie.rating <= 5;
+        && movie.rating <= 5
+        && isOptionalString(movie, 'posterUrl')
+        && isOptionalString(movie, 'posterPath');
     }
 
     match /users/{userId} {

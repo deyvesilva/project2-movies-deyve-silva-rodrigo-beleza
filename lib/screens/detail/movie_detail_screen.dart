@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../models/movie.dart';
 import '../../providers/data_provider.dart';
 import '../../widgets/common/status_snack_bar.dart';
+import '../../widgets/specific/movie_poster.dart';
 import '../form/add_edit_screen.dart';
 
 class MovieDetailScreen extends StatefulWidget {
@@ -60,7 +61,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
 
     final provider = Provider.of<DataProvider>(context, listen: false);
     final snackBars = StatusSnackBars.of(context);
-    final result = await provider.deleteMovie(movie.id);
+    final result = await provider.deleteMovie(movie);
 
     if (!mounted) return;
 
@@ -113,11 +114,13 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Sem poster, o ícone por omissão na cor principal.
                 Center(
-                  child: Icon(
-                    Icons.movie_filter,
-                    size: 80,
-                    color: scheme.primary,
+                  child: MoviePoster(
+                    width: 160,
+                    url: movie.posterUrl,
+                    placeholderColor: scheme.primaryContainer,
+                    placeholderIconColor: scheme.onPrimaryContainer,
                   ),
                 ),
                 const SizedBox(height: 24),

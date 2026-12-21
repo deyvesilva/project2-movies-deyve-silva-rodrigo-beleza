@@ -88,19 +88,29 @@ class FirestoreService {
         );
   }
 
-  /// Adiciona o filme e soma 1 ao contador, no mesmo batch: ou ficam as duas
-  /// escritas ou nenhuma. Funciona sem rede (fica pendente no dispositivo).
+  /// Gera o ID de um filme novo, sem gravar nada (funciona sem rede). Assim
+  /// o poster pode ser enviado para o Storage antes de o filme existir.
+  String newMovieId() => _movies.doc().id;
+
+  /// Adiciona o filme com o ID [Movie.id] (de [newMovieId]) e soma 1 ao
+  /// contador, no mesmo batch: ou ficam as duas escritas ou nenhuma.
+  /// Funciona sem rede (fica pendente no dispositivo).
   Future<void> addMovie(Movie movie) {
+    if (movie.id.isEmpty) {
+      throw ArgumentError('O filme precisa de um ID (newMovieId).');
+    }
     final batch = _db.batch()
-      ..set(_movies.doc(), movie.toFirestore())
+      ..set(_movies.doc(movie.id), movie.toFirestore())
       ..set(_userDoc, {
         'movieCount': FieldValue.increment(1),
       }, SetOptions(merge: true));
     return batch.commit();
   }
 
+  /// Atualiza o filme. Sem poster, apaga os campos `posterUrl` e
+  /// `posterPath` (se o filme os tinha).
   Future<void> updateMovie(Movie movie) {
-    return _movies.doc(movie.id).update(movie.toFirestore());
+    return _movies.doc(movie.id).update(movieUpdateData(movie));
   }
 
   /// Apaga o filme e subtrai 1 ao contador, no mesmo batch.
@@ -145,6 +155,16 @@ class FirestoreService {
     }
     return (ids.length, Future.wait(commits));
   }
+}
+
+/// Dados de uma edição: [Movie.toFirestore] e, sem poster, os campos do
+/// poster marcados para apagar (`FieldValue.delete`).
+Map<String, dynamic> movieUpdateData(Movie movie) {
+  return {
+    ...movie.toFirestore(),
+    if (movie.posterUrl == null) 'posterUrl': FieldValue.delete(),
+    if (movie.posterPath == null) 'posterPath': FieldValue.delete(),
+  };
 }
 
 /// Divide [items] em listas com no máximo [size] elementos.

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/movie.dart';
 import '../../utils/app_theme.dart';
 import '../../utils/constants.dart';
+import 'movie_poster.dart';
 
 /// Cartão de um filme na lista do ecrã principal.
 class MovieCard extends StatelessWidget {
@@ -21,10 +22,13 @@ class MovieCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       child: ListTile(
         contentPadding: const EdgeInsets.all(12),
-        leading: CircleAvatar(
-          radius: 25,
-          backgroundColor: background,
-          child: Icon(Icons.movie, color: foreground),
+        // Sem poster, o ícone por omissão tem a cor do estado.
+        leading: MoviePoster(
+          width: 50,
+          url: movie.posterUrl,
+          placeholderColor: background,
+          placeholderIconColor: foreground,
+          borderRadius: 6,
         ),
         title: Text(
           movie.title,
@@ -50,7 +54,7 @@ class MovieCard extends StatelessWidget {
     );
   }
 
-  /// Fundo e cor do ícone do círculo de cada estado, do tema atual: verde
+  /// Fundo e cor do ícone por omissão de cada estado, do tema atual: verde
   /// (Visto), cor principal (A ver) e laranja (Quero ver).
   static (Color, Color) _statusColors(BuildContext context, String status) {
     final scheme = Theme.of(context).colorScheme;

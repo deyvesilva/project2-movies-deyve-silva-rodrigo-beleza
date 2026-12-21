@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 import 'package:firebase_auth/firebase_auth.dart' show User;
 import 'package:flutter_test/flutter_test.dart';
@@ -74,19 +76,32 @@ void main() {
     });
 
     test('escritas falham com uma mensagem clara', () async {
-      final result = await provider.addMovie(
-        Movie(
-          id: '',
-          title: 'Inception',
-          director: 'Christopher Nolan',
-          genre: 'Ação',
-          duration: 148,
-          status: 'Visto',
-          rating: 4.5,
-        ),
+      final movie = Movie(
+        id: '',
+        title: 'Inception',
+        director: 'Christopher Nolan',
+        genre: 'Ação',
+        duration: 148,
+        status: 'Visto',
+        rating: 4.5,
       );
-      expect(result, OperationResult.failure);
+      final save = await provider.saveMovie(movie);
+      expect(save.result, OperationResult.failure);
+      expect(save.movie, isNull);
       expect(provider.errorMessage, 'Inicia sessão para adicionar o filme.');
+
+      // Com um poster novo também falha antes de tentar o upload.
+      final withPoster = await provider.saveMovie(
+        movie.copyWith(id: 'abc'),
+        poster: PosterEdit.replace(Uint8List.fromList([1, 2, 3])),
+      );
+      expect(withPoster.result, OperationResult.failure);
+      expect(withPoster.posterError, isNull);
+      expect(provider.isUploadingPoster, isFalse);
+      expect(provider.errorMessage, 'Inicia sessão para atualizar o filme.');
+
+      final deleted = await provider.deleteMovie(movie.copyWith(id: 'abc'));
+      expect(deleted, OperationResult.failure);
 
       final (markResult, count) = await provider.markAllAsWatched();
       expect(markResult, OperationResult.failure);
