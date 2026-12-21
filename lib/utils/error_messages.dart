@@ -4,6 +4,7 @@ import 'package:google_sign_in/google_sign_in.dart'
     show GoogleSignInException, GoogleSignInExceptionCode;
 
 import '../services/api_service.dart' show QuoteApiErrorType, QuoteApiException;
+import '../services/biometric_service.dart';
 import 'constants.dart';
 
 /// Converte um erro (normalmente uma [FirebaseException]) numa mensagem
@@ -129,4 +130,49 @@ String quoteErrorMessage(Object error) {
     }
   }
   return 'Não foi possível obter uma citação.';
+}
+
+/// Explica porque é que a biometria não se pode usar (texto do interruptor
+/// no perfil). Para [BiometricAvailability.available] descreve a opção.
+String biometricAvailabilityMessage(BiometricAvailability availability) {
+  switch (availability) {
+    case BiometricAvailability.available:
+      return 'Pede a impressão digital ou o rosto ao abrir a app e ao voltar '
+          'a ela depois de mais de ${appLockTimeout.inSeconds} segundos.';
+    case BiometricAvailability.noHardware:
+      return 'Este dispositivo não tem sensor biométrico.';
+    case BiometricAvailability.notEnrolled:
+      return 'Não tens nenhuma impressão digital ou rosto registado. '
+          'Regista um nas definições do telemóvel para usar esta opção.';
+    case BiometricAvailability.unavailable:
+      return 'A biometria não está disponível de momento.';
+  }
+}
+
+/// Mensagem para o resultado de um pedido de biometria que não teve sucesso.
+String biometricResultMessage(BiometricResult result) {
+  switch (result) {
+    case BiometricResult.success:
+      return 'Identidade confirmada.';
+    case BiometricResult.failed:
+      return 'A biometria não foi reconhecida. Tenta novamente.';
+    case BiometricResult.cancelled:
+      return 'A autenticação foi cancelada.';
+    case BiometricResult.lockedOut:
+      return 'Demasiadas tentativas falhadas. Espera uns segundos e tenta '
+          'novamente.';
+    case BiometricResult.lockedOutPermanently:
+      return 'A biometria está bloqueada por tentativas a mais. Bloqueia e '
+          'desbloqueia o telemóvel com o PIN, padrão ou password e tenta '
+          'novamente.';
+    case BiometricResult.noHardware:
+      return 'Este dispositivo não tem sensor biométrico disponível.';
+    case BiometricResult.notEnrolled:
+      return 'Não tens nenhuma impressão digital ou rosto registado nas '
+          'definições do telemóvel.';
+    case BiometricResult.inProgress:
+      return 'Já está a decorrer uma autenticação.';
+    case BiometricResult.error:
+      return 'Não foi possível usar a biometria. Tenta novamente.';
+  }
 }

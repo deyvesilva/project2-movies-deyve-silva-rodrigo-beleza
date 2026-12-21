@@ -72,3 +72,9 @@ const int moviesQueryLimit = 50;
 
 /// Número máximo de operações num batch write do Firestore.
 const int firestoreBatchLimit = 500;
+
+// Bloqueio com biometria
+
+/// Tempo em segundo plano a partir do qual a app volta a pedir a biometria
+/// (só conta se for mais do que este valor).
+const Duration appLockTimeout = Duration(seconds: 30);

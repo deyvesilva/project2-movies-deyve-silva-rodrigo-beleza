@@ -8,8 +8,13 @@ import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
 import 'providers/data_provider.dart';
 import 'providers/quote_provider.dart';
+import 'providers/settings_provider.dart';
+import 'screens/auth/lock_screen.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/home/home_screen.dart';
+import 'services/app_lock.dart';
+import 'services/biometric_service.dart';
+import 'utils/constants.dart' show appLockTimeout;
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,6 +28,10 @@ void main() async {
         ChangeNotifierProvider(create: (_) => DataProvider()),
         // init(): citação do dia (cache ou API) e lote de citações.
         ChangeNotifierProvider(create: (_) => QuoteProvider()..init()),
+        // load(): definições guardadas no dispositivo (bloqueio com biometria).
+        ChangeNotifierProvider(create: (_) => SettingsProvider()..load()),
+        // Uma só instância: o AuthGate consulta isAuthenticating.
+        Provider(create: (_) => BiometricService()),
       ],
       child: const MovieTrackerApp(),
     ),
@@ -48,12 +57,22 @@ class MovieTrackerApp extends StatelessWidget {
 }
 
 /// Decide entre o ecrã de login e o ecrã principal a partir de
-/// `authStateChanges`.
+/// `authStateChanges`, e bloqueia a app com biometria quando a opção está
+/// ligada.
 ///
 /// Sempre que o utilizador muda (entrar, registar ou terminar sessão), fecha
 /// todos os ecrãs e diálogos abertos por cima, para que não fiquem ecrãs da
 /// sessão anterior (por exemplo, o registo depois de criar a conta, ou o
 /// perfil depois de terminar sessão).
+///
+/// Bloqueio (só com sessão iniciada; o login nunca é bloqueado):
+/// - ao abrir a app, se já houver sessão;
+/// - ao voltar ao primeiro plano depois de mais de [appLockTimeout] em
+///   segundo plano.
+///
+/// O [LockScreen] abre como uma rota por cima de todas as outras, para não
+/// perder o que estava aberto. Terminar sessão desliga o bloqueio neste
+/// dispositivo.
 class AuthGate extends StatefulWidget {
   const AuthGate({super.key});
 
@@ -61,33 +80,119 @@ class AuthGate extends StatefulWidget {
   State<AuthGate> createState() => _AuthGateState();
 }
 
-class _AuthGateState extends State<AuthGate> {
+class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
   String? _currentUid;
+  final AppLock _appLock = AppLock();
 
-  void _closeRoutesIfUserChanged(String? uid) {
+  /// Rota do ecrã de bloqueio, enquanto está aberta.
+  Route<void>? _lockRoute;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    switch (state) {
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.paused:
+        // O diálogo de biometria pode pôr a app em segundo plano: esse
+        // tempo não conta. Sem sessão também não há nada a bloquear.
+        _appLock.wentToBackground(
+          ignore:
+              _currentUid == null ||
+              context.read<BiometricService>().isAuthenticating,
+        );
+      case AppLifecycleState.resumed:
+        final locked = _appLock.cameToForeground(
+          lockEnabled: context.read<SettingsProvider>().biometricLockEnabled,
+          signedIn: _currentUid != null,
+        );
+        if (locked) _showLockScreen();
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.detached:
+        break;
+    }
+  }
+
+  void _showLockScreen() {
+    if (!mounted || _lockRoute != null) return;
+    final route = PageRouteBuilder<void>(
+      transitionDuration: Duration.zero,
+      reverseTransitionDuration: Duration.zero,
+      pageBuilder: (_, _, _) => LockScreen(onUnlocked: _unlock),
+    );
+    _lockRoute = route;
+    Navigator.of(context).push(route);
+    // Para o build trocar o ecrã vazio do arranque pelo ecrã principal.
+    setState(() {});
+  }
+
+  void _unlock() {
+    _appLock.unlock();
+    final route = _lockRoute;
+    _lockRoute = null;
+    if (route != null && route.isActive) route.navigator?.removeRoute(route);
+  }
+
+  void _onUserChanged(String? uid) {
     if (uid == _currentUid) return;
+    final signedOut = _currentUid != null && uid == null;
     _currentUid = uid;
+    // O popUntil abaixo também fecha o ecrã de bloqueio, se estiver aberto.
+    _appLock.reset();
+    _lockRoute = null;
     // Depois do frame atual: não se pode navegar durante o build.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       Navigator.of(context).popUntil((route) => route.isFirst);
+      if (signedOut) {
+        context.read<SettingsProvider>().setBiometricLockEnabled(false);
+      }
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final settings = context.watch<SettingsProvider>();
+
     return StreamBuilder<User?>(
       stream: context.read<AuthProvider>().authStateChanges,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
+        if (snapshot.connectionState == ConnectionState.waiting ||
+            !settings.isLoaded) {
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),
           );
         }
 
         final user = snapshot.data;
-        _closeRoutesIfUserChanged(user?.uid);
-        return user == null ? const LoginScreen() : const HomeScreen();
+        _onUserChanged(user?.uid);
+
+        final lockOnStart = _appLock.checkOnStart(
+          lockEnabled: settings.biometricLockEnabled,
+          signedIn: user != null,
+        );
+        if (lockOnStart) {
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => _showLockScreen(),
+          );
+        }
+
+        if (user == null) return const LoginScreen();
+        // No arranque, até o ecrã de bloqueio abrir, não mostra os filmes.
+        if (_appLock.isLocked && _lockRoute == null) {
+          return const Scaffold();
+        }
+        return const HomeScreen();
       },
     );
   }

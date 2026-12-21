@@ -1,5 +1,7 @@
 package com.example.movie_tracker_app
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 
-class MainActivity : FlutterActivity()
+// O local_auth precisa de uma FragmentActivity para mostrar o diálogo de
+// biometria (BiometricPrompt).
+class MainActivity : FlutterFragmentActivity()

@@ -16,7 +16,8 @@ inserir citações nas notas dos filmes (ver [API externa](#api-externa-zenquote
 |------|----------|-----------|
 | Entrar | `lib/screens/auth/login_screen.dart` | Login com email e password, botão **Entrar com Google**, recuperação de password ("Esqueceste-te da password?") e ligação para o registo. |
 | Criar conta | `lib/screens/auth/register_screen.dart` | Registo com email, password e confirmação. Envia o email de verificação, sem impedir a entrada na app. |
-| Perfil | `lib/screens/profile/profile_screen.dart` | Email, se o email está verificado, fornecedor de login (Google ou email e password) e número de filmes guardados, com o botão **Terminar sessão**. Abre-se pelo ícone de perfil no ecrã principal. |
+| Bloqueio | `lib/screens/auth/lock_screen.dart` | Pede a biometria quando o bloqueio está ligado (ao abrir a app e ao voltar depois de mais de 30 segundos fora dela). Tem os botões **Tentar de novo** e **Terminar sessão**. |
+| Perfil | `lib/screens/profile/profile_screen.dart` | Email, se o email está verificado, fornecedor de login (Google ou email e password), número de filmes guardados, interruptor **Bloquear a app com biometria** e botão **Terminar sessão**. Abre-se pelo ícone de perfil no ecrã principal. |
 | Biblioteca (principal) | `lib/screens/home/home_screen.dart` | Citação do dia da ZenQuotes (com os botões **Nova citação** ↻ e **Ver citações** ❝), filtro por estado (Todos, Quero ver, A ver, Visto), lista de filmes ordenada pela avaliação, botão para alternar a ordenação (crescente/decrescente), ação **Marcar todos como vistos** (✓✓), acesso ao perfil e botão **+** para adicionar um filme. |
 | Detalhes do filme | `lib/screens/detail/movie_detail_screen.dart` | Mostra todos os dados do filme, com botões para editar e para apagar (com diálogo de confirmação). |
 | Adicionar / Editar filme | `lib/screens/form/add_edit_screen.dart` | Formulário com título, realizador, género, duração, estado de visualização, avaliação (0 a 5 estrelas) e notas pessoais. Por baixo das notas, **Inserir citação nas notas** acrescenta a citação mostrada no ecrã principal e **Escolher outra** abre o ecrã de citações. Tem botões **Guardar Filme** e **Cancelar**. |
@@ -72,6 +73,10 @@ inserir citações nas notas dos filmes (ver [API externa](#api-externa-zenquote
   ecrã de citações e inserção de citações nas notas dos filmes. Cache local,
   limite de pedidos e funcionamento sem rede descritos em
   [API externa](#api-externa-zenquotes).
+- **Bloqueio com biometria (funcionalidade nativa)**: opção no perfil para
+  pedir a impressão digital ou o rosto ao abrir a app e ao voltar a ela
+  depois de mais de 30 segundos. Ver
+  [Funcionalidade nativa](#funcionalidade-nativa-biometria).
 
 ## Estrutura de pastas
 
@@ -85,9 +90,11 @@ lib/
 ├── providers/
 │   ├── auth_provider.dart            # Sessão: utilizador atual, login, registo e erros
 │   ├── data_provider.dart            # Filmes do utilizador atual: streams, filtro, ordenação e escritas
-│   └── quote_provider.dart           # Citação do dia, citação aleatória e lote (com cache e reserva)
+│   ├── quote_provider.dart           # Citação do dia, citação aleatória e lote (com cache e reserva)
+│   └── settings_provider.dart        # Definições do dispositivo (bloqueio com biometria), em shared_preferences
 ├── screens/
 │   ├── auth/
+│   │   ├── lock_screen.dart          # Ecrã de bloqueio (biometria, tentar de novo, terminar sessão)
 │   │   ├── login_screen.dart         # Login (email/password e Google) e recuperação de password
 │   │   └── register_screen.dart      # Registo com email de verificação
 │   ├── home/
@@ -97,18 +104,20 @@ lib/
 │   ├── form/
 │   │   └── add_edit_screen.dart      # Formulário para adicionar/editar
 │   ├── profile/
-│   │   └── profile_screen.dart       # Dados da conta e "Terminar sessão"
+│   │   └── profile_screen.dart       # Dados da conta, bloqueio com biometria e "Terminar sessão"
 │   └── quotes/
 │       └── quotes_screen.dart        # Lote de citações (ver, copiar ou inserir nas notas)
 ├── services/
+│   ├── app_lock.dart                 # Quando bloquear (arranque e regresso do segundo plano), com relógio injetável
 │   ├── auth_service.dart             # Firebase Auth e Google Sign-In
+│   ├── biometric_service.dart        # local_auth: disponibilidade e pedido de biometria
 │   ├── firestore_service.dart        # users/{uid} e users/{uid}/movies: consultas, batches e transaction
 │   ├── api_service.dart              # Pedidos à ZenQuotes (random, today, quotes) e QuoteApiException
 │   ├── quote_cache.dart              # Cache das citações (shared_preferences) e regras de validade
 │   └── rate_limiter.dart             # Limite de 5 pedidos por 30 segundos no cliente
 ├── utils/
-│   ├── constants.dart                # Géneros, estados, tempos limite, password e limites do Firestore e da ZenQuotes
-│   ├── error_messages.dart           # Converte erros do Firebase, do login e da API de citações em mensagens legíveis
+│   ├── constants.dart                # Géneros, estados, tempos limite (incl. bloqueio), password e limites do Firestore e da ZenQuotes
+│   ├── error_messages.dart           # Converte erros do Firebase, do login, da API de citações e da biometria em mensagens legíveis
 │   └── validators.dart               # Validações dos formulários (filmes, email e password)
 └── widgets/
     ├── common/
@@ -117,6 +126,7 @@ lib/
         └── movie_card.dart           # Cartão de um filme na lista
 test/
 ├── auth_error_messages_test.dart     # Mensagens dos erros de autenticação
+├── biometric_lock_test.dart          # Quando bloquear, SettingsProvider e BiometricService (sem hardware)
 ├── data_layer_test.dart              # Divisão em batches, erros do Firestore e DataProvider sem sessão
 ├── quote_api_test.dart               # Respostas da ZenQuotes, limite de pedidos, cache e QuoteProvider
 ├── fixtures/
@@ -411,7 +421,85 @@ No ecrã de citações, se o lote não puder ser atualizado, continuam a
 aparecer as citações guardadas, com o aviso do erro. Se não houver nenhuma,
 aparece o botão **Tentar novamente**. Os erros da API nunca afetam os filmes.
 
+## Funcionalidade nativa: biometria
+
+Bloqueio da app com impressão digital ou rosto, com o package
+[`local_auth`](https://pub.dev/packages/local_auth) (versão 3), que usa o
+`BiometricPrompt` do Android.
+
+**Como funciona**
+
+- No **Perfil**, o interruptor **Bloquear a app com biometria** liga a opção.
+  Para a ligar é preciso confirmar a biometria uma vez; desligar não pede
+  nada. Se o dispositivo não tiver sensor ou não tiver nenhuma biometria
+  registada, o interruptor fica desativado com a explicação.
+- Com a opção ligada e sessão iniciada, a app mostra o ecrã de bloqueio:
+  - ao **abrir** (arranque a frio com sessão guardada);
+  - ao **voltar ao primeiro plano** depois de **mais de 30 segundos** em
+    segundo plano (`appLockTimeout`). O tempo em que o próprio diálogo de
+    biometria está aberto não conta.
+- O ecrã de login nunca é bloqueado, e entrar com email ou Google também
+  não (o utilizador acabou de se autenticar).
+- O ecrã de bloqueio abre por cima de todos os outros ecrãs, por isso um
+  formulário a meio continua lá depois de desbloquear. O botão "voltar" não
+  o fecha. Tem **Tentar de novo** e **Terminar sessão**, para ninguém ficar
+  preso.
+- **Terminar sessão desliga o bloqueio neste dispositivo.** A opção é do
+  dispositivo (`shared_preferences`, chave `settings.biometric_lock`), não da
+  conta. Assim, quem sai pelo ecrã de bloqueio (por exemplo, porque a
+  biometria deixou de funcionar) volta a entrar sem ficar preso, e a próxima
+  conta começa com a opção desligada.
+- Só aceita biometria (`biometricOnly: true`), sem o PIN do telemóvel como
+  alternativa. O diálogo do sistema aparece em português
+  (`AndroidAuthMessages`).
+
+**Erros tratados** (mensagens em `lib/utils/error_messages.dart`): sem sensor,
+sem biometria registada, biometria não reconhecida, cancelado, bloqueado
+temporariamente por tentativas a mais (esperar uns segundos) e bloqueado até
+desbloquear o telemóvel com PIN, padrão ou password.
+
+**Código:** `lib/services/biometric_service.dart` (local_auth),
+`lib/services/app_lock.dart` (quando bloquear, sem dependência do hardware),
+`lib/providers/settings_provider.dart`, `lib/screens/auth/lock_screen.dart`
+e o `AuthGate` em `lib/main.dart` (ciclo de vida da app).
+
+**Configuração Android** (pedida pela documentação do `local_auth_android`):
+
+- `MainActivity.kt` herda de `FlutterFragmentActivity` (o `BiometricPrompt`
+  precisa de uma `FragmentActivity`);
+- `AndroidManifest.xml` tem a permissão `android.permission.USE_BIOMETRIC`;
+- `res/values/styles.xml` e `res/values-night/styles.xml`: `LaunchTheme` e
+  `NormalTheme` passam a herdar de `Theme.AppCompat.DayNight.NoActionBar`
+  (evita erros no Android 8 e anteriores).
+
+### Como testar no emulador
+
+1. Usar uma imagem do emulador com Google APIs ou Google Play (API 28 ou
+   superior). Os perfis "Pixel" têm sensor de impressão digital.
+2. No emulador, abrir **Definições → Segurança → Desbloqueio com impressão
+   digital** (o nome muda conforme a versão). O Android pede primeiro um PIN,
+   padrão ou password para o ecrã de bloqueio.
+3. Quando pedir para tocar no sensor, abrir os controlos do emulador
+   (**⋯ Extended controls → Fingerprint**) e carregar em **Touch the
+   sensor** algumas vezes, até a impressão ficar registada. Também dá pela
+   linha de comandos:
+   ```bash
+   adb -e emu finger touch 1
+   ```
+4. Na app: **Perfil → Bloquear a app com biometria**. Quando aparecer o
+   diálogo, tocar no sensor com o **Finger 1** (registado). Um dedo
+   diferente (por exemplo `adb -e emu finger touch 2`) conta como não
+   reconhecido; cinco falhas seguidas bloqueiam a biometria durante uns
+   segundos.
+5. Para ver o bloqueio: fechar a app e voltar a abrir, ou ir para o ecrã
+   inicial, esperar mais de 30 segundos e voltar.
+
+Sem impressão digital registada, o interruptor fica desativado com a
+explicação. Depois de registar uma, sair do Perfil e voltar a entrar.
+
 ## Dependências
 
 `firebase_core`, `cloud_firestore`, `firebase_auth`, `google_sign_in`, `provider`,
-`http`, `shared_preferences` (cache das citações) e `cupertino_icons`.
+`http`, `shared_preferences` (cache das citações e definições), `local_auth` e
+`local_auth_android` (biometria; o segundo só para os textos do diálogo em
+português) e `cupertino_icons`.
